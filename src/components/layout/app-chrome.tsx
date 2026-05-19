@@ -1,11 +1,21 @@
 'use client';
-import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { Header } from './header';
 import { Sidebar } from './sidebar';
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router   = useRouter();
+
+  useEffect(() => {
+    if (pathname !== '/login' && !localStorage.getItem('mdms-auth')) {
+      router.push('/login');
+    }
+  }, [pathname, router]);
+
   if (pathname === '/login') return <>{children}</>;
+
   return (
     <>
       <Header />

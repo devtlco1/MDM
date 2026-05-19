@@ -1,12 +1,25 @@
 'use client';
 import { useState } from 'react';
-import { Map, Building2, Zap, AlertTriangle, X, ChevronRight, Layers } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { Map, Building2, Zap, AlertTriangle, X, ChevronRight, Layers, MapPin } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { Badge } from '@/components/ui/badge';
 import { DISTRIBUTION_COMPANIES, NATIONAL_KPIS } from '@/data/companies';
 import { EVENTS_ALARMS } from '@/data';
 import { formatNumber, formatPercent } from '@/lib/utils';
+import { useTheme } from '@/components/ui/theme-provider';
+
+const MapboxMap = dynamic(
+  () => import('@/components/ui/mapbox-map').then(m => ({ default: m.MapboxMap })),
+  { ssr: false, loading: () => (
+    <div className="w-full h-full flex items-center justify-center bg-slate-800/40 rounded-lg">
+      <div className="text-xs text-slate-500">Loading map…</div>
+    </div>
+  )}
+);
+
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? '';
 
 const GOVERNORATE_DATA: Record<string, {
   company: string; shortCompany: string; meters: number; online: number; lossIndex: number;
@@ -111,6 +124,7 @@ const regionColors: Record<string, { border: string; bg: string; text: string; d
 
 export default function GisPage() {
   const [selectedGov, setSelectedGov] = useState<string | null>(null);
+  const { theme } = useTheme();
 
   const totalSubstations  = Object.values(GOVERNORATE_DATA).reduce((s, d) => s + d.substations,  0);
   const totalFeeders      = Object.values(GOVERNORATE_DATA).reduce((s, d) => s + d.feeders,      0);
@@ -130,10 +144,17 @@ export default function GisPage() {
         icon={Map}
         iconColor="text-blue-400"
       >
-        <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/20 rounded text-[10px] font-medium text-amber-400">
-          <Layers size={10} />
-          Schematic View · Interactive GIS map pending
-        </div>
+        {MAPBOX_TOKEN ? (
+          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded text-[10px] font-medium text-emerald-400">
+            <MapPin size={10} />
+            Live Mapbox Map · 15 Governorates
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/20 rounded text-[10px] font-medium text-amber-400">
+            <Layers size={10} />
+            Set NEXT_PUBLIC_MAPBOX_TOKEN to enable live map
+          </div>
+        )}
       </PageHeader>
 
       {/* KPIs */}
@@ -144,36 +165,38 @@ export default function GisPage() {
         <KpiCard title="Distribution Transformers" value={totalTransformers}         icon={AlertTriangle} iconColor="text-amber-400" subtitle="LV / 11kV transformers" />
       </div>
 
-      {/* GIS placeholder banner */}
-      <div className="bg-slate-800/40 border border-blue-700/20 rounded-xl p-5 flex items-start gap-4">
-        <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg shrink-0">
-          <Map size={22} className="text-blue-400" />
+      {/* Interactive Map — Mapbox or placeholder */}
+      {MAPBOX_TOKEN ? (
+        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl overflow-hidden" style={{ height: '420px' }}>
+          <MapboxMap
+            token={MAPBOX_TOKEN}
+            theme={theme}
+            governorateData={Object.fromEntries(
+              Object.entries(GOVERNORATE_DATA).map(([k, v]) => [k, {
+                status: v.status, meters: v.meters, online: v.online, company: v.company,
+              }])
+            )}
+            onGovernorateClick={name => setSelectedGov(prev => prev === name ? null : name)}
+          />
         </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-sm font-semibold text-white">Interactive GIS Integration</h3>
-            <span className="text-[10px] font-semibold bg-blue-500/10 border border-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full">Pending Integration</span>
+      ) : (
+        <div className="bg-slate-800/40 border border-blue-700/20 rounded-xl p-5 flex items-start gap-4">
+          <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg shrink-0">
+            <Map size={22} className="text-blue-400" />
           </div>
-          <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
-            Full interactive map with Iraq governorate boundaries, substation locations, feeder routing,
-            and real-time meter status overlays will be available upon GIS platform integration.
-            The schematic regional view below provides current operational status by geographic region.
-          </p>
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1">
+              <h3 className="text-sm font-semibold text-white">Interactive GIS Map — Ready for Integration</h3>
+              <Badge variant="default">Mapbox GL JS</Badge>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
+              The Mapbox map integration is configured. Add your access token as{' '}
+              <code className="font-mono text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">NEXT_PUBLIC_MAPBOX_TOKEN</code>{' '}
+              in your environment to enable the live interactive map with governorate markers, feeder routing, and real-time meter status overlays.
+            </p>
+          </div>
         </div>
-        {/* Schematic Iraq silhouette */}
-        <div className="hidden lg:block shrink-0 opacity-30">
-          <svg width="80" height="110" viewBox="0 0 80 110" fill="none">
-            <path
-              d="M35 4 L52 4 L62 12 L68 22 L72 36 L70 50 L76 62 L74 74 L68 84 L60 96 L50 105 L42 107 L34 103 L26 96 L18 84 L14 70 L10 56 L12 44 L8 30 L14 18 L24 8 Z"
-              fill="#3b82f6" stroke="#60a5fa" strokeWidth="1.5"
-            />
-            <circle cx="40" cy="42" r="3" fill="#f59e0b" />
-            <circle cx="35" cy="62" r="2" fill="#3b82f6" />
-            <circle cx="44" cy="78" r="2" fill="#ef4444" />
-            <circle cx="50" cy="30" r="1.5" fill="#3b82f6" />
-          </svg>
-        </div>
-      </div>
+      )}
 
       {/* Iraq Schematic Map */}
       <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">

@@ -1,156 +1,410 @@
 @import "tailwindcss";
 
-/* ─────────────────────────────────────────────────────────────
-   DESIGN TOKENS
-   ───────────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   THEME TOKENS — single source of truth for both modes
+   ═══════════════════════════════════════════════════════════════ */
 :root {
-  /* Brand palette */
-  --c-bg:          #0B1220;
-  --c-sidebar:     #0F1B2F;
-  --c-card:        #172033;
-  --c-blue:        #2563EB;
-  --c-blue-lt:     #3B82F6;
-  --c-success:     #00D4A6;
-  --c-warning:     #FACC15;
-  --c-danger:      #EF4444;
-  --c-border:      rgba(37, 99, 235, 0.12);
+  /* ── Layout backgrounds ── */
+  --app-bg:          #0B1220;
+  --header-bg:       #0F1B2F;
+  --sidebar-bg:      #0F1B2F;
+  --card-bg:         #172033;
+  --surface-bg:      rgba(23, 32, 51, 0.55);
 
-  /* Light palette */
-  --c-bg-light:    #EEF3F8;
-  --c-card-light:  #FFFFFF;
-  --c-text-light:  #0F172A;
-  --c-muted-light: #64748B;
+  /* ── Borders ── */
+  --header-border:   rgba(30, 58, 110, 0.6);
+  --sidebar-border:  rgba(30, 58, 110, 0.4);
+  --card-border:     rgba(37, 99, 235, 0.12);
+  --border:          rgba(51, 65, 85, 0.35);
 
-  /* Typography */
+  /* ── Typography ── */
+  --text-primary:    #F1F5F9;
+  --text-secondary:  #CBD5E1;
+  --text-muted:      #94A3B8;
+  --text-faint:      #475569;
+
+  /* ── Navigation ── */
+  --nav-text:           #94A3B8;
+  --nav-icon:           #475569;
+  --nav-hover-bg:       rgba(255, 255, 255, 0.04);
+  --nav-hover-text:     #E2E8F0;
+  --nav-active-bg:      rgba(37, 99, 235, 0.12);
+  --nav-active-border:  rgba(37, 99, 235, 0.22);
+  --nav-active-text:    #60A5FA;
+  --nav-section:        #334155;
+
+  /* ── Tables ── */
+  --trow-even:          rgba(23, 32, 51, 0.18);
+  --trow-odd:           rgba(23, 32, 51, 0.32);
+  --thead-bg:           rgba(15, 23, 42, 0.75);
+  --trow-border:        rgba(51, 65, 85, 0.2);
+  --trow-hover:         rgba(37, 99, 235, 0.07);
+
+  /* ── Inputs ── */
+  --input-bg:           rgba(15, 27, 47, 0.9);
+  --input-border:       rgba(51, 65, 85, 0.65);
+  --input-text:         #E2E8F0;
+  --input-ph:           #475569;
+  --input-focus-ring:   rgba(37, 99, 235, 0.25);
+
+  /* ── Status ── */
+  --success-text:       #00D4A6;
+  --success-bg:         rgba(0, 212, 166, 0.08);
+  --success-border:     rgba(0, 212, 166, 0.2);
+  --warning-text:       #FACC15;
+  --warning-bg:         rgba(250, 204, 21, 0.08);
+  --warning-border:     rgba(250, 204, 21, 0.2);
+
+  /* ── Typography ── */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
-
-  /* Motion */
-  --transition-theme: 200ms ease;
-
-  /* Spacing / shape */
-  --radius-card:  0.5rem;
-  --shadow-card:  0 1px 3px rgba(15,23,42,0.08), 0 1px 2px rgba(15,23,42,0.05);
-  --shadow-card-hover: 0 4px 12px rgba(15,23,42,0.1), 0 2px 4px rgba(15,23,42,0.06);
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --t: 200ms ease;
 }
 
-/* ─────────────────────────────────────────────────────────────
+html[data-theme="light"] {
+  --app-bg:          #F3F6FA;
+  --header-bg:       #FFFFFF;
+  --sidebar-bg:      #FFFFFF;
+  --card-bg:         #FFFFFF;
+  --surface-bg:      rgba(255, 255, 255, 0.9);
+
+  --header-border:   #D8E1EC;
+  --sidebar-border:  #D8E1EC;
+  --card-border:     #D8E1EC;
+  --border:          #D8E1EC;
+
+  --text-primary:    #0B1220;
+  --text-secondary:  #334155;
+  --text-muted:      #64748B;
+  --text-faint:      #94A3B8;
+
+  --nav-text:           #334155;
+  --nav-icon:           #64748B;
+  --nav-hover-bg:       #F3F6FA;
+  --nav-hover-text:     #0B1220;
+  --nav-active-bg:      #EAF2FF;
+  --nav-active-border:  rgba(37, 99, 235, 0.25);
+  --nav-active-text:    #2563EB;
+  --nav-section:        #94A3B8;
+
+  --trow-even:          #FFFFFF;
+  --trow-odd:           #F8FAFC;
+  --thead-bg:           #F3F6FA;
+  --trow-border:        rgba(216, 225, 236, 0.65);
+  --trow-hover:         #EAF2FF;
+
+  --input-bg:           #FFFFFF;
+  --input-border:       #D8E1EC;
+  --input-text:         #0B1220;
+  --input-ph:           #94A3B8;
+  --input-focus-ring:   rgba(37, 99, 235, 0.15);
+
+  --success-text:       #059669;
+  --success-bg:         rgba(5, 150, 105, 0.08);
+  --success-border:     rgba(5, 150, 105, 0.2);
+  --warning-text:       #D97706;
+  --warning-bg:         rgba(217, 119, 6, 0.08);
+  --warning-border:     rgba(217, 119, 6, 0.2);
+}
+
+/* ═══════════════════════════════════════════════════════════════
    BASE
-   ───────────────────────────────────────────────────────────── */
+   ═══════════════════════════════════════════════════════════════ */
 body {
   font-family: var(--font-sans);
-  background: var(--c-bg);
-  color: #e2e8f0;
+  background: var(--app-bg);
+  color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: 'kern' 1, 'liga' 1;
 }
 * { box-sizing: border-box; }
 
-/* App main content area background (avoids arbitrary-value selector in CSS) */
-.mdms-app-bg { background: var(--c-bg); }
-
-/* ─────────────────────────────────────────────────────────────
-   SCROLLBAR
-   ───────────────────────────────────────────────────────────── */
+/* ─── Scrollbar ─── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #1e3a6e; border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: #2563EB; }
-html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #cbd5e1; }
-html[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #CBD5E1; }
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
 
-/* ─────────────────────────────────────────────────────────────
-   THEME TRANSITIONS — layout + card elements only
-   ───────────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   LAYOUT CHROME — semantic CSS classes using CSS vars
+   ═══════════════════════════════════════════════════════════════ */
+.mdms-app-bg {
+  background: var(--app-bg);
+  transition: background-color var(--t);
+}
+
+/* ── Header ── */
+.mdms-header {
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--header-border);
+  transition: background-color var(--t), border-color var(--t);
+}
+
+/* ── Sidebar ── */
+.mdms-sidebar {
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+  transition: background-color var(--t), border-color var(--t);
+}
+.mdms-sidebar-footer {
+  border-top: 1px solid var(--sidebar-border);
+  transition: border-color var(--t);
+}
+
+/* ── Navigation items ── */
+.mdms-nav-item {
+  color: var(--nav-text);
+  border-color: transparent;
+  background: transparent;
+  transition: background-color var(--t), color var(--t), border-color var(--t);
+}
+.mdms-nav-item:hover {
+  background: var(--nav-hover-bg) !important;
+  color: var(--nav-hover-text) !important;
+}
+.mdms-nav-active {
+  background: var(--nav-active-bg) !important;
+  color: var(--nav-active-text) !important;
+  border-color: var(--nav-active-border) !important;
+}
+.mdms-nav-section { color: var(--nav-section); transition: color var(--t); }
+.mdms-nav-dot     { background: var(--nav-active-text); }
+.mdms-icon-nav    { color: var(--nav-icon) !important; transition: color var(--t); }
+.mdms-nav-item:hover .mdms-icon-nav { color: var(--nav-hover-text) !important; }
+.mdms-icon-active { color: var(--nav-active-text) !important; }
+
+/* ── Header interactive elements ── */
+.mdms-header-btn {
+  color: var(--nav-text);
+  border-radius: 0.5rem;
+  transition: background-color var(--t), color var(--t);
+}
+.mdms-header-btn:hover {
+  background: var(--nav-hover-bg);
+  color: var(--nav-hover-text);
+}
+.mdms-search {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 0.5rem;
+  transition: background-color var(--t), border-color var(--t);
+}
+.mdms-search input { color: var(--input-text); background: transparent; }
+.mdms-search input::placeholder { color: var(--input-ph); }
+.mdms-search kbd {
+  color: var(--text-faint);
+  background: var(--nav-hover-bg);
+  font-family: var(--font-mono);
+}
+.mdms-search-kbd {
+  color: var(--text-faint);
+  background: var(--nav-hover-bg);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.mdms-user-btn {
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  transition: background-color var(--t), border-color var(--t);
+}
+.mdms-user-btn:hover {
+  background: var(--nav-hover-bg);
+  border-color: var(--card-border);
+}
+.mdms-user-text-primary   { color: var(--text-secondary); transition: color var(--t); }
+.mdms-user-text-secondary { color: var(--text-muted);     transition: color var(--t); }
+
+/* ── Dropdowns (header) ── */
+.mdms-dropdown {
+  background: var(--header-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  transition: background-color var(--t);
+}
+.mdms-dropdown-header {
+  border-bottom: 1px solid var(--border);
+}
+.mdms-dropdown-item {
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--t);
+}
+.mdms-dropdown-item:hover { background: var(--nav-hover-bg); }
+.mdms-dropdown-item-text { color: var(--text-secondary); }
+.mdms-dropdown-item-sub  { color: var(--text-muted); }
+
+/* ── Health / UAT badges ── */
+.mdms-health-badge {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+}
+.mdms-uat-badge {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-text);
+}
+
+/* ── Clock ── */
+.mdms-clock { color: var(--text-muted); font-family: var(--font-mono); }
+
+/* ═══════════════════════════════════════════════════════════════
+   TABLE — custom classes (applied in DataTable component)
+   ═══════════════════════════════════════════════════════════════ */
+.mdms-thead    { background: var(--thead-bg); transition: background-color var(--t); }
+.mdms-row-even { background: var(--trow-even); transition: background-color var(--t); }
+.mdms-row-odd  { background: var(--trow-odd); transition: background-color var(--t); }
+.mdms-row-even:hover,
+.mdms-row-odd:hover { background: var(--trow-hover) !important; }
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME TRANSITIONS — content area
+   ═══════════════════════════════════════════════════════════════ */
 main, main > * {
   transition:
-    background-color var(--transition-theme),
-    border-color var(--transition-theme),
-    color var(--transition-theme);
+    background-color var(--t),
+    border-color var(--t),
+    color var(--t);
 }
-/* Never animate SVG / chart elements — causes jank */
-svg *, path, line, rect, circle, polyline, polygon,
+/* Exclude SVG/chart elements to prevent visual jank */
+svg *, path, line, rect, circle, polyline, polygon, ellipse,
 img, video, canvas, .recharts-wrapper * { transition: none !important; }
 
-/* ─────────────────────────────────────────────────────────────
-   LIGHT THEME — body & main canvas
-   ───────────────────────────────────────────────────────────── */
-html[data-theme="light"] body { background: var(--c-bg-light); color: var(--c-text-light); }
-html[data-theme="light"] .mdms-app-bg { background: var(--c-bg-light); }
+/* ═══════════════════════════════════════════════════════════════
+   LIGHT MODE — Tailwind utility overrides for content area
+   ═══════════════════════════════════════════════════════════════ */
 
-/* ── Surfaces ── */
+/* ── Page background ── */
+html[data-theme="light"] main  { background: var(--app-bg); }
+
+/* ── Card surfaces ── */
 html[data-theme="light"] main .bg-slate-800\/60,
 html[data-theme="light"] main .bg-slate-800\/50 {
-  background-color: var(--c-card-light) !important;
-  box-shadow: var(--shadow-card) !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04) !important;
 }
-html[data-theme="light"] main .bg-slate-800\/80 { background-color: #f8fafc !important; }
+html[data-theme="light"] main .bg-slate-800\/80 { background-color: #F3F6FA !important; }
 html[data-theme="light"] main .bg-slate-800\/40 { background-color: rgba(255,255,255,0.85) !important; }
 html[data-theme="light"] main .bg-slate-800\/30 { background-color: rgba(255,255,255,0.75) !important; }
-html[data-theme="light"] main .bg-slate-800     { background-color: #f8fafc !important; }
-html[data-theme="light"] main .bg-slate-900     { background-color: #ffffff !important; }
-
-/* ── Table rows — clean enterprise style ── */
-html[data-theme="light"] .mdms-row-even { background-color: #ffffff !important; }
-html[data-theme="light"] .mdms-row-odd  { background-color: #f5f8fc !important; }
-html[data-theme="light"] .mdms-thead    { background-color: #eef2f7 !important; }
+html[data-theme="light"] main .bg-slate-800\/20 { background-color: #FFFFFF !important; }
+html[data-theme="light"] main .bg-slate-800\/35 { background-color: #F8FAFC !important; }
+html[data-theme="light"] main .bg-slate-800     { background-color: #F8FAFC !important; }
+html[data-theme="light"] main .bg-slate-900     { background-color: #FFFFFF !important; }
 
 /* ── Borders ── */
 html[data-theme="light"] main .border-slate-700\/50,
 html[data-theme="light"] main .border-slate-700\/40,
 html[data-theme="light"] main .border-slate-700\/30,
-html[data-theme="light"] main .border-slate-700\/20 {
-  border-color: rgba(203,213,225,0.65) !important;
+html[data-theme="light"] main .border-slate-700\/20,
+html[data-theme="light"] main .border-slate-700\/10 {
+  border-color: rgba(216, 225, 236, 0.7) !important;
 }
-html[data-theme="light"] main .border-slate-700 { border-color: #cbd5e1 !important; }
-html[data-theme="light"] main .border-slate-800 { border-color: #e2e8f0 !important; }
+html[data-theme="light"] main .border-slate-700 { border-color: #D8E1EC !important; }
+html[data-theme="light"] main .border-slate-800 { border-color: #E8EFF7 !important; }
 
 /* ── Text ── */
-html[data-theme="light"] main .text-white     { color: #0f172a !important; }
-html[data-theme="light"] main .text-slate-200 { color: #1e293b !important; }
+html[data-theme="light"] main .text-white     { color: #0B1220 !important; }
+html[data-theme="light"] main .text-slate-200 { color: #1E293B !important; }
 html[data-theme="light"] main .text-slate-300 { color: #334155 !important; }
 html[data-theme="light"] main .text-slate-400 { color: #475569 !important; }
-html[data-theme="light"] main .text-slate-500 { color: #64748b !important; }
-html[data-theme="light"] main .text-slate-600 { color: #94a3b8 !important; }
+html[data-theme="light"] main .text-slate-500 { color: #64748B !important; }
+html[data-theme="light"] main .text-slate-600 { color: #94A3B8 !important; }
 
-/* ID / reference fields need strong contrast */
-html[data-theme="light"] main .font-mono     { color: #1e40af !important; }
+/* Mono IDs and codes → navy for contrast */
+html[data-theme="light"] main .font-mono { color: #1E40AF !important; }
 
 /* ── Links ── */
-html[data-theme="light"] main a.text-blue-400 { color: #1d4ed8 !important; }
-html[data-theme="light"] main a.text-blue-400:hover { color: #1e40af !important; }
+html[data-theme="light"] main a.text-blue-400,
+html[data-theme="light"] main a.text-blue-400:link { color: #2563EB !important; }
+html[data-theme="light"] main a.text-blue-400:hover { color: #1D4ED8 !important; }
 
 /* ── Hover states ── */
-html[data-theme="light"] main .hover\:bg-slate-700\/30:hover { background-color: rgba(226,232,240,0.6) !important; }
-html[data-theme="light"] main .hover\:bg-slate-700\/50:hover { background-color: rgba(203,213,225,0.5) !important; }
-html[data-theme="light"] main .hover\:bg-slate-700:hover     { background-color: rgba(203,213,225,0.5) !important; }
-html[data-theme="light"] main .hover\:bg-slate-800:hover     { background-color: rgba(241,245,249,0.9) !important; }
-html[data-theme="light"] main .hover\:bg-blue-500\/5:hover   { background-color: rgba(37,99,235,0.04) !important; }
+html[data-theme="light"] main .hover\:bg-slate-700\/30:hover { background-color: rgba(216,225,236,0.5) !important; }
+html[data-theme="light"] main .hover\:bg-slate-700\/50:hover { background-color: rgba(203,213,225,0.4) !important; }
+html[data-theme="light"] main .hover\:bg-slate-700:hover     { background-color: rgba(203,213,225,0.4) !important; }
+html[data-theme="light"] main .hover\:bg-slate-800:hover     { background-color: #F3F6FA !important; }
+html[data-theme="light"] main .hover\:bg-blue-500\/5:hover   { background-color: #EAF2FF !important; }
 
-/* ── Status / accent card tints ── */
-html[data-theme="light"] main .bg-red-500\/5   { background-color: rgba(239,68,68,0.04) !important; }
-html[data-theme="light"] main .bg-emerald-500\/10 { background-color: rgba(16,185,129,0.06) !important; }
-html[data-theme="light"] main .bg-blue-900\/30 { background-color: rgba(37,99,235,0.05) !important; }
-html[data-theme="light"] main .bg-amber-500\/10 { background-color: rgba(245,158,11,0.06) !important; }
+/* ── Status accent tints ── */
+html[data-theme="light"] main .bg-red-500\/5     { background-color: rgba(220,38,38,0.04) !important; }
+html[data-theme="light"] main .bg-emerald-500\/10 { background-color: rgba(5,150,105,0.06) !important; }
+html[data-theme="light"] main .bg-blue-900\/30   { background-color: rgba(37,99,235,0.05) !important; }
+html[data-theme="light"] main .bg-amber-500\/10  { background-color: rgba(217,119,6,0.06) !important; }
+html[data-theme="light"] main .bg-blue-600\/15   { background-color: rgba(37,99,235,0.06) !important; }
+html[data-theme="light"] main .bg-red-500\/10    { background-color: rgba(220,38,38,0.06) !important; }
+html[data-theme="light"] main .bg-purple-500\/10 { background-color: rgba(168,85,247,0.05) !important; }
 
-/* ── Recharts grid lines ── */
+/* ── Dividers ── */
+html[data-theme="light"] main .divide-slate-700\/30 > * { border-color: rgba(216,225,236,0.5) !important; }
+
+/* ── Recharts ── */
 html[data-theme="light"] .recharts-cartesian-grid-horizontal line,
-html[data-theme="light"] .recharts-cartesian-grid-vertical line { stroke: #e2e8f0 !important; }
-html[data-theme="light"] .recharts-text { fill: #64748b !important; }
+html[data-theme="light"] .recharts-cartesian-grid-vertical line { stroke: #E2E8F0 !important; }
+html[data-theme="light"] .recharts-text { fill: #64748B !important; }
+html[data-theme="light"] .recharts-tooltip-wrapper .bg-slate-800 { background: #FFFFFF !important; }
 
-/* ── Input / form elements in light mode ── */
-html[data-theme="light"] main input,
+/* ── Form inputs in content area ── */
+html[data-theme="light"] main input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="light"] main select,
 html[data-theme="light"] main textarea {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  background-color: #FFFFFF !important;
+  border-color: #D8E1EC !important;
+  color: #0B1220 !important;
 }
 
-/* ─────────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   LOGIN PAGE — responds to theme via CSS vars
+   ═══════════════════════════════════════════════════════════════ */
+.mdms-login-page  { background: var(--app-bg); min-height: 100vh; }
+.mdms-login-card  {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+  transition: background-color var(--t), border-color var(--t);
+}
+.mdms-login-input {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--input-text);
+  border-radius: 0.5rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color var(--t), box-shadow var(--t);
+}
+.mdms-login-input::placeholder { color: var(--input-ph); }
+.mdms-login-input:focus {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+}
+.mdms-login-label { color: var(--text-muted); font-size: 0.75rem; font-weight: 500; }
+.mdms-login-title { color: var(--text-primary); }
+.mdms-login-sub   { color: var(--text-muted); }
+.mdms-login-footer-text { color: var(--text-faint); }
+.mdms-login-divider { border-color: var(--border); }
+
+/* ═══════════════════════════════════════════════════════════════
+   MAPBOX — popup and control styling
+   ═══════════════════════════════════════════════════════════════ */
+.mapboxgl-popup-content {
+  background: #FFFFFF !important;
+  border: 1px solid #D8E1EC !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12) !important;
+}
+.mapboxgl-popup-tip { display: none !important; }
+.mapboxgl-ctrl-group { border-radius: 8px !important; overflow: hidden; }
+
+/* ═══════════════════════════════════════════════════════════════
    PRINT
-   ───────────────────────────────────────────────────────────── */
+   ═══════════════════════════════════════════════════════════════ */
 @media print {
   aside, header { display: none !important; }
   main { margin: 0 !important; padding: 16px !important; background: white !important; }
