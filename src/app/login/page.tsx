@@ -102,12 +102,12 @@ export default function LoginPage() {
           <div className="mt-8 w-16 h-px" style={{ background: 'rgba(37,99,235,0.4)' }} />
         </div>
 
-        {/* Bottom version label */}
+        {/* Bottom label */}
         <div
           className="absolute bottom-6 text-center"
           style={{ color: 'rgba(71,85,105,0.7)', fontSize: '11px', letterSpacing: '0.04em' }}
         >
-          MDMS v2.4.1 · Secure Government Network
+          Secure Government Network · Authorized Access Only
         </div>
       </div>
 
@@ -223,14 +223,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="mt-4 flex items-center justify-between text-[10px] px-1 mdms-login-footer-text">
-            <div className="flex items-center gap-1.5">
-              <span className="px-1.5 py-0.5 rounded font-semibold tracking-wider text-[10px] mdms-uat-badge">UAT</span>
-              <span>Environment</span>
-            </div>
-            <span>Build 2026-05</span>
-          </div>
         </div>
       </div>
     </div>

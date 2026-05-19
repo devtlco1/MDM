@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Bell, Search, ChevronDown, Shield, Sun, Moon, LogOut, User } from 'lucide-react';
+import { Bell, Search, ChevronDown, Sun, Moon, LogOut, User, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from '@/components/ui/theme-provider';
 
@@ -64,10 +64,6 @@ export function Header() {
           <div className="text-[10px] mt-0.5 tracking-widest uppercase" style={{ color: 'var(--text-muted)' }}>
             Ministry of Electricity · Republic of Iraq
           </div>
-        </div>
-        <div className="hidden md:flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wider mdms-uat-badge">
-          <Shield size={9} />
-          UAT
         </div>
       </div>
 
@@ -175,13 +171,24 @@ export function Header() {
                   </div>
                 </div>
                 <div className="p-1.5">
-                  <button className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-colors mdms-header-btn">
+                  <button
+                    onClick={() => { setUserMenuOpen(false); router.push('/profile'); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-colors mdms-header-btn"
+                  >
                     <User size={13} />
-                    <span>Profile Settings</span>
+                    <span>View Profile</span>
                   </button>
                   <button
+                    onClick={() => { setUserMenuOpen(false); router.push('/profile?tab=settings'); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-colors mdms-header-btn"
+                  >
+                    <Settings size={13} />
+                    <span>Account Settings</span>
+                  </button>
+                  <div className="h-px mx-2 my-1" style={{ background: 'var(--border)' }} />
+                  <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-colors text-red-400 hover:bg-red-500/8"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-colors text-red-400"
                     onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.08)'; }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
                   >

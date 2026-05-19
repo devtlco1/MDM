@@ -99,9 +99,8 @@ export function Sidebar() {
       </nav>
 
       <div className="px-4 py-3 mdms-sidebar-footer">
-        <div className="flex items-center justify-between text-[10px] mdms-nav-section">
-          <span>MDMS v2.4.1</span>
-          <span>UAT Build</span>
+        <div className="text-[10px] mdms-nav-section text-center">
+          Ministry of Electricity · Iraq
         </div>
       </div>
     </aside>

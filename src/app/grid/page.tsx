@@ -1,12 +1,13 @@
 'use client';
 import { useState } from 'react';
-import { Globe, Building2, Map, Gauge, Wifi, TrendingDown, AlertTriangle } from 'lucide-react';
+import { Globe, Building2, Map, Gauge, Wifi, TrendingDown, AlertTriangle, Download } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Select } from '@/components/ui/select';
+import { useToast } from '@/components/ui/toast';
 import { DISTRIBUTION_COMPANIES, NATIONAL_KPIS } from '@/data/companies';
 import { formatPercent, formatNumber, relativeTime, statusColor, seededRandom } from '@/lib/utils';
 import {
@@ -73,6 +74,7 @@ const chartData = DISTRIBUTION_COMPANIES.map(c => ({
 }));
 
 export default function NationalGridPage() {
+  const { success } = useToast();
   const [companyFilter, setCompanyFilter] = useState('');
   const [sortBy, setSortBy] = useState('');
 
@@ -148,7 +150,7 @@ export default function NationalGridPage() {
         icon={Globe}
         iconColor="text-blue-400"
       >
-        <Button variant="ghost" size="sm">Export Report</Button>
+        <Button variant="ghost" size="sm" icon={Download} onClick={() => success('Report Exported', 'National Grid report downloaded successfully')}>Export Report</Button>
       </PageHeader>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

@@ -50,7 +50,7 @@ const SYSTEM_HEALTH = [
   { label: 'Billing / CIS Integration', status: 'Connected', detail: 'Last sync: 1h ago', ok: true },
   { label: 'Database Cluster', status: 'Healthy', detail: 'Replication lag: 0ms', ok: true },
   { label: 'GIS Integration', status: 'Degraded', detail: 'Reconnecting…', ok: false },
-  { label: 'UAT Data Load', status: 'Verified', detail: '98,687 meters loaded', ok: true },
+  { label: 'Meter Data Platform', status: 'Healthy', detail: '98,687 meters loaded', ok: true },
 ];
 
 export default function CommandCenter() {
@@ -75,7 +75,7 @@ export default function CommandCenter() {
       >
         <span className="text-xs text-slate-500">Updated {relativeTime(lastRefresh.toISOString())}</span>
         <Button variant="secondary" size="sm" icon={RefreshCw} loading={refreshing} onClick={handleRefresh}>Refresh</Button>
-        <Button variant="ghost" size="sm" icon={Download}>Export</Button>
+        <Button variant="ghost" size="sm" icon={Download} onClick={() => { const ts = new Date().toISOString().split('T')[0]; const a = document.createElement('a'); a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(`Iraq National MDMS — Command Center Export\nDate: ${ts}\nTotal Meters: ${NATIONAL_KPIS.totalMeters.toLocaleString()}\nOnline Meters: ${NATIONAL_KPIS.onlineMeters.toLocaleString()}\nRead Success Rate: ${NATIONAL_KPIS.readSuccessRate}%\nNational Loss Index: ${NATIONAL_KPIS.nationalLossIndex}%`); a.download = `MDMS-Dashboard-${ts}.txt`; a.click(); }}>Export</Button>
       </PageHeader>
 
       {/* Operational Status Banner */}
@@ -92,9 +92,6 @@ export default function CommandCenter() {
             <span className="text-slate-300 font-medium">96.4% success</span> ·{' '}
             Fluentgrid UHES gateway degraded — field team notified
           </p>
-          <div className="ml-auto shrink-0 hidden md:flex items-center gap-2">
-            <span className="text-[10px] text-slate-600 uppercase tracking-widest">19 May 2026 · UAT</span>
-          </div>
         </div>
       </div>
 
@@ -291,7 +288,7 @@ export default function CommandCenter() {
       <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-white">System Health</h3>
-          <span className="text-[10px] text-slate-600 uppercase tracking-widest">UAT Environment</span>
+          <span className="text-[10px] text-slate-500">All systems</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {SYSTEM_HEALTH.map((s, i) => (
