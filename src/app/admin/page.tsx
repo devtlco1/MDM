@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Settings, Users, Shield, FileText, Database, AlertTriangle, CheckCircle, Edit, UserX } from 'lucide-react';
+import { Settings, Users, Shield, FileText, Database, AlertTriangle, CheckCircle, Edit, UserX, Building2, BarChart2, CreditCard, Wrench, Eye, Crown } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,12 +30,60 @@ const SIM_USERS = Array.from({ length: 10 }, (_, i) => {
 });
 
 const ROLES = [
-  { id: 'R1', name: 'Ministry Admin', users: 2, permissions: ['Full system access', 'User management', 'All read/write operations', 'Audit log access', 'System configuration', 'Remote commands'], level: 'Ministry' },
-  { id: 'R2', name: 'Company Supervisor', users: 5, permissions: ['Own company data access', 'Campaign management', 'Service order approval', 'VEE review', 'Billing export'], level: 'Company' },
-  { id: 'R3', name: 'VEE Analyst', users: 8, permissions: ['VEE exception review', 'Read estimation', 'Approve/reject reads', 'Billing determinant review'], level: 'Technical' },
-  { id: 'R4', name: 'Billing Manager', users: 5, permissions: ['Billing batch management', 'CIS export authorization', 'Billing report generation', 'Determinant approval'], level: 'Billing' },
-  { id: 'R5', name: 'Field Engineer', users: 15, permissions: ['Work queue management', 'Field inspection reporting', 'Meter status view', 'Revenue case update'], level: 'Field' },
-  { id: 'R6', name: 'Read-Only Viewer', users: 10, permissions: ['View dashboards and reports', 'View meter data', 'View alarms (no action)', 'Export read-only reports'], level: 'View' },
+  {
+    id: 'R1', name: 'Ministry Admin', users: 2, level: 'Ministry',
+    description: 'Full system authority for Ministry of Electricity oversight',
+    icon: Crown,
+    groups: [
+      { label: 'System Access',   perms: ['Full read/write on all modules', 'System configuration', 'Audit log access'] },
+      { label: 'User Management', perms: ['Create/suspend users', 'Role assignment', 'Password reset'] },
+      { label: 'Operations',      perms: ['Remote disconnect/reconnect', 'Campaign authorization', 'Billing export approval'] },
+    ],
+  },
+  {
+    id: 'R2', name: 'Company Supervisor', users: 5, level: 'Company',
+    description: 'Manages operations within assigned distribution company boundary',
+    icon: Building2,
+    groups: [
+      { label: 'Data Access',  perms: ['Own company meters & data', 'Campaign management', 'VEE review'] },
+      { label: 'Approvals',    perms: ['Service order approval', 'Billing export sign-off', 'Reconnect confirmation'] },
+    ],
+  },
+  {
+    id: 'R3', name: 'VEE Analyst', users: 8, level: 'Technical',
+    description: 'Validates, estimates, and edits interval meter data',
+    icon: BarChart2,
+    groups: [
+      { label: 'VEE Operations', perms: ['Exception review & disposition', 'Read estimation override', 'Approve/reject reads'] },
+      { label: 'Billing Support', perms: ['Billing determinant review', 'Profile analysis access'] },
+    ],
+  },
+  {
+    id: 'R4', name: 'Billing Manager', users: 5, level: 'Billing',
+    description: 'Controls billing batch lifecycle and CIS integration',
+    icon: CreditCard,
+    groups: [
+      { label: 'Billing Control', perms: ['Batch management & scheduling', 'CIS export authorization', 'Billing report generation'] },
+      { label: 'Approvals',       perms: ['Determinant final approval', 'Exception escalation review'] },
+    ],
+  },
+  {
+    id: 'R5', name: 'Field Engineer', users: 15, level: 'Field',
+    description: 'Executes field operations and updates physical asset records',
+    icon: Wrench,
+    groups: [
+      { label: 'Field Operations', perms: ['Work queue assignment & close', 'Field inspection reports', 'Meter status update'] },
+      { label: 'Revenue Support',  perms: ['Revenue case status update', 'Tamper event acknowledgment'] },
+    ],
+  },
+  {
+    id: 'R6', name: 'Read-Only Viewer', users: 10, level: 'View',
+    description: 'Observation access with no write permissions across modules',
+    icon: Eye,
+    groups: [
+      { label: 'View Access', perms: ['Dashboards & KPI reports', 'Meter data & alarms (no action)', 'Export read-only reports'] },
+    ],
+  },
 ];
 
 const APPROVAL_POLICIES = [
@@ -145,28 +193,56 @@ export default function AdminPage() {
 
       {activeTab === 'Roles & Permissions' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ROLES.map(role => (
-            <div key={role.id} className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-white">{role.name}</h3>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">{role.users} users</span>
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${levelColor(role.level)}`}>{role.level}</span>
+          {ROLES.map(role => {
+            const RoleIcon = role.icon;
+            return (
+              <div key={role.id} className="bg-slate-800/60 border border-slate-700/50 rounded-xl overflow-hidden">
+                {/* Card header */}
+                <div className="flex items-start gap-3 p-4 border-b border-slate-700/40">
+                  <div className={`p-2.5 rounded-lg border ${levelColor(role.level)} shrink-0`}>
+                    <RoleIcon size={16} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-white">{role.name}</h3>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${levelColor(role.level)}`}>
+                        {role.level}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{role.description}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-lg font-bold text-white">{role.users}</div>
+                    <div className="text-[10px] text-slate-500">users</div>
+                  </div>
+                </div>
+
+                {/* Permission groups */}
+                <div className="p-4 space-y-3">
+                  {role.groups.map((group, gi) => (
+                    <div key={gi}>
+                      <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">{group.label}</div>
+                      <div className="space-y-1">
+                        {group.perms.map((perm, pi) => (
+                          <div key={pi} className="flex items-center gap-2 text-xs text-slate-300">
+                            <CheckCircle size={10} className="text-emerald-400 shrink-0" />
+                            {perm}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Footer */}
+                <div className="px-4 pb-3 flex justify-end border-t border-slate-700/30 pt-3">
+                  <Button variant="ghost" size="sm" icon={Edit} onClick={() => info('Edit Role', `Editing permissions for ${role.name}`)}>
+                    Edit Permissions
+                  </Button>
                 </div>
               </div>
-              <div className="space-y-1">
-                {role.permissions.map((perm, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs text-slate-300">
-                    <CheckCircle size={10} className="text-emerald-400 flex-shrink-0" />
-                    {perm}
-                  </div>
-                ))}
-              </div>
-              <div className="flex justify-end">
-                <Button variant="ghost" size="sm" icon={Edit} onClick={() => info('Edit Role', `Editing permissions for ${role.name}`)}>Edit Permissions</Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

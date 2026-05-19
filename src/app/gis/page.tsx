@@ -177,6 +177,7 @@ export default function GisPage() {
               }])
             )}
             onGovernorateClick={name => setSelectedGov(prev => prev === name ? null : name)}
+            selectedGov={selectedGov}
           />
         </div>
       ) : (
@@ -198,131 +199,256 @@ export default function GisPage() {
         </div>
       )}
 
-      {/* Iraq Schematic Map */}
-      <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-white">Iraq National Grid — Regional Schematic</h3>
-          <div className="flex items-center gap-3 text-[10px] text-slate-500">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-red-400/60 inline-block" />Critical</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-400/60 inline-block" />Warning</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-emerald-400/60 inline-block" />Normal</span>
+      {/* Iraq Schematic — Baghdad Hub Layout */}
+      <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Iraq National Grid — Regional Schematic</h3>
+            <p className="text-[10px] text-slate-500 mt-0.5">Baghdad as national distribution hub · Click any governorate to inspect</p>
+          </div>
+          <div className="flex items-center gap-3 text-[10px] text-slate-400">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-400" />Critical</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" />Warning</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />Normal</span>
           </div>
         </div>
 
-        {/* Schematic bands — top to bottom = North to South */}
-        <div className="space-y-1.5">
-          {/* Northern */}
-          {(() => {
-            const region = SCHEMATIC_REGIONS[0];
-            const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
-            const hasCritical = govEntries.some(([,d]) => d.status === 'Critical');
-            const hasWarning  = govEntries.some(([,d]) => d.status === 'Warning');
-            const rc = regionColors[region.color];
-            return (
-              <div className={`rounded-lg border ${rc.border} ${rc.bg} p-3`}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className={`text-xs font-semibold ${rc.text}`}>{region.label}</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
-                    {hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal'}
-                  </span>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  {govEntries.map(([gov, data]) => (
-                    <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
-                      className={`px-3 py-1.5 rounded border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-1 ring-blue-400' : ''}`}>
-                      <div className="text-[11px] font-medium text-white">{gov}</div>
-                      <div className="text-[10px] text-slate-400">{formatPercent(data.online)} online</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
+        {/* Hub-spoke layout: 3-col grid, center column is the spine */}
+        <div className="grid grid-cols-3 gap-2">
 
-          {/* Middle row: West | Baghdad | Central */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {SCHEMATIC_REGIONS.slice(1, 4).map(region => {
+          {/* ── Left column: Western (Anbar) ── */}
+          <div className="flex flex-col justify-center">
+            {(() => {
+              const region = SCHEMATIC_REGIONS[1]; // West
+              const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
+              const hasWarning = govEntries.some(([,d]) => d.status === 'Warning');
+              const rc = regionColors[region.color];
+              return (
+                <div className={`rounded-xl border-2 ${rc.border} ${rc.bg} p-3.5 h-full`}>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <div className={`w-2.5 h-2.5 rounded-full ${rc.dot}`} />
+                    <span className={`text-[11px] font-bold tracking-wide uppercase ${rc.text}`}>{region.label}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 mb-3">{region.dc}</div>
+                  <div className="space-y-1.5">
+                    {govEntries.map(([gov, data]) => (
+                      <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
+                        className={`w-full px-2.5 py-2 rounded-lg border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-2 ring-blue-400 ring-offset-1 ring-offset-transparent' : ''}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-white">{gov}</span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${govBadgeStyle(data.status)}`}>{data.status}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{formatPercent(data.online)} online</div>
+                      </button>
+                    ))}
+                  </div>
+                  {/* Horizontal spoke visual */}
+                  <div className="mt-3 flex items-center gap-1">
+                    <div className="flex-1 h-px border-t border-dashed border-blue-500/30" />
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500/40" />
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* ── Center column: North → Baghdad Hub → Mid-Euph → South ── */}
+          <div className="flex flex-col gap-2">
+
+            {/* Northern Region */}
+            {(() => {
+              const region = SCHEMATIC_REGIONS[0];
               const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
               const hasCritical = govEntries.some(([,d]) => d.status === 'Critical');
               const hasWarning  = govEntries.some(([,d]) => d.status === 'Warning');
               const rc = regionColors[region.color];
               return (
-                <div key={region.id} className={`rounded-lg border ${rc.border} ${rc.bg} p-3`}>
+                <div className={`rounded-xl border-2 ${rc.border} ${rc.bg} p-3`}>
                   <div className="flex items-center justify-between mb-2">
-                    <span className={`text-[11px] font-semibold ${rc.text}`}>{region.label}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
-                      {hasCritical ? 'Crit.' : hasWarning ? 'Warn.' : 'OK'}
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${rc.dot}`} />
+                      <span className={`text-[11px] font-bold uppercase tracking-wide ${rc.text}`}>{region.label}</span>
+                    </div>
+                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
+                      {hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal'}
                     </span>
                   </div>
-                  <div className="space-y-1">
+                  <div className="text-[9px] text-slate-500 mb-2.5">{region.dc}</div>
+                  <div className="flex gap-1.5 flex-wrap">
                     {govEntries.map(([gov, data]) => (
                       <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
-                        className={`w-full px-2 py-1 rounded border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-1 ring-blue-400' : ''}`}>
-                        <div className="text-[11px] font-medium text-white">{gov}</div>
-                        <div className="text-[10px] text-slate-400">{formatPercent(data.online)}</div>
+                        className={`px-2.5 py-1.5 rounded-lg border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-2 ring-blue-400' : ''}`}>
+                        <div className="text-[10px] font-semibold text-white">{gov}</div>
+                        <div className="text-[9px] text-slate-400">{formatPercent(data.online)}</div>
                       </button>
                     ))}
                   </div>
                 </div>
               );
-            })}
+            })()}
+
+            {/* Vertical spoke — north to Baghdad */}
+            <div className="flex justify-center">
+              <div className="w-px h-4 border-l-2 border-dashed border-blue-500/40" />
+            </div>
+
+            {/* Baghdad Hub — visually dominant */}
+            {(() => {
+              const data = GOVERNORATE_DATA['Baghdad'];
+              return (
+                <div
+                  className={`rounded-xl border-2 border-blue-500/70 p-4 relative ${selectedGov === 'Baghdad' ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-slate-900' : ''}`}
+                  style={{ background: 'rgba(37,99,235,0.1)' }}
+                >
+                  {/* Hub badge */}
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                    <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold tracking-widest uppercase bg-blue-600 text-white border border-blue-500/50 shadow">
+                      <span>★</span> National Hub
+                    </span>
+                  </div>
+                  <div className="text-center mt-1">
+                    <div className="text-sm font-bold text-white tracking-tight">Baghdad</div>
+                    <div className="text-[10px] text-blue-300/80 mt-0.5">Baghdad Distribution Company</div>
+                    <div className="flex items-center justify-center gap-3 mt-3 text-[10px]">
+                      <div className="text-center">
+                        <div className="font-bold text-white">{formatNumber(data.meters)}</div>
+                        <div className="text-slate-500">meters</div>
+                      </div>
+                      <div className="w-px h-6 bg-blue-500/20" />
+                      <div className="text-center">
+                        <div className="font-bold text-emerald-400">{formatPercent(data.online)}</div>
+                        <div className="text-slate-500">online</div>
+                      </div>
+                      <div className="w-px h-6 bg-blue-500/20" />
+                      <div className="text-center">
+                        <div className="font-bold text-amber-400">{data.substations}</div>
+                        <div className="text-slate-500">substations</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSelectedGov(selectedGov === 'Baghdad' ? null : 'Baghdad')}
+                      className="mt-3 text-[10px] text-blue-400 hover:text-blue-300 transition-colors underline underline-offset-2"
+                    >
+                      {selectedGov === 'Baghdad' ? 'Deselect' : 'View details'}
+                    </button>
+                  </div>
+                  {/* Horizontal spokes to left/right */}
+                  <div className="absolute top-1/2 -left-3 -translate-y-1/2 w-3 h-px border-t-2 border-dashed border-blue-500/50" />
+                  <div className="absolute top-1/2 -right-3 -translate-y-1/2 w-3 h-px border-t-2 border-dashed border-blue-500/50" />
+                </div>
+              );
+            })()}
+
+            {/* Vertical spoke — Baghdad to Mid-Euph */}
+            <div className="flex justify-center">
+              <div className="w-px h-4 border-l-2 border-dashed border-blue-500/40" />
+            </div>
+
+            {/* Mid-Euphrates */}
+            {(() => {
+              const region = SCHEMATIC_REGIONS[4];
+              const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
+              const hasCritical = govEntries.some(([,d]) => d.status === 'Critical');
+              const hasWarning  = govEntries.some(([,d]) => d.status === 'Warning');
+              const rc = regionColors[region.color];
+              return (
+                <div className={`rounded-xl border-2 ${rc.border} ${rc.bg} p-3`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${rc.dot}`} />
+                      <span className={`text-[11px] font-bold uppercase tracking-wide ${rc.text}`}>{region.label}</span>
+                    </div>
+                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
+                      {hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal'}
+                    </span>
+                  </div>
+                  <div className="text-[9px] text-slate-500 mb-2.5">{region.dc}</div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {govEntries.map(([gov, data]) => (
+                      <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
+                        className={`px-2.5 py-1.5 rounded-lg border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-2 ring-blue-400' : ''}`}>
+                        <div className="text-[10px] font-semibold text-white">{gov}</div>
+                        <div className="text-[9px] text-slate-400">{formatPercent(data.online)}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Vertical spoke — Mid-Euph to South */}
+            <div className="flex justify-center">
+              <div className="w-px h-4 border-l-2 border-dashed border-blue-500/40" />
+            </div>
+
+            {/* Southern Region */}
+            {(() => {
+              const region = SCHEMATIC_REGIONS[5];
+              const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
+              const hasCritical = govEntries.some(([,d]) => d.status === 'Critical');
+              const hasWarning  = govEntries.some(([,d]) => d.status === 'Warning');
+              const rc = regionColors[region.color];
+              return (
+                <div className={`rounded-xl border-2 ${rc.border} ${rc.bg} p-3`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${rc.dot}`} />
+                      <span className={`text-[11px] font-bold uppercase tracking-wide ${rc.text}`}>{region.label}</span>
+                    </div>
+                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
+                      {hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal'}
+                    </span>
+                  </div>
+                  <div className="text-[9px] text-slate-500 mb-2.5">{region.dc}</div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {govEntries.map(([gov, data]) => (
+                      <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
+                        className={`px-2.5 py-1.5 rounded-lg border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-2 ring-blue-400' : ''}`}>
+                        <div className="text-[10px] font-semibold text-white">{gov}</div>
+                        <div className="text-[9px] text-slate-400">{formatPercent(data.online)}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
-          {/* Mid-Euphrates */}
-          {(() => {
-            const region = SCHEMATIC_REGIONS[4];
-            const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
-            const hasCritical = govEntries.some(([,d]) => d.status === 'Critical');
-            const hasWarning  = govEntries.some(([,d]) => d.status === 'Warning');
-            const rc = regionColors[region.color];
-            return (
-              <div className={`rounded-lg border ${rc.border} ${rc.bg} p-3`}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className={`text-xs font-semibold ${rc.text}`}>{region.label}</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
-                    {hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal'}
-                  </span>
+          {/* ── Right column: Central (Diyala + Wasit) ── */}
+          <div className="flex flex-col justify-center">
+            {(() => {
+              const region = SCHEMATIC_REGIONS[3]; // Central
+              const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
+              const hasWarning = govEntries.some(([,d]) => d.status === 'Warning');
+              const rc = regionColors[region.color];
+              return (
+                <div className={`rounded-xl border-2 ${rc.border} ${rc.bg} p-3.5 h-full`}>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <div className={`w-2.5 h-2.5 rounded-full ${rc.dot}`} />
+                    <span className={`text-[11px] font-bold tracking-wide uppercase ${rc.text}`}>{region.label}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 mb-3">{region.dc}</div>
+                  <div className="space-y-1.5">
+                    {govEntries.map(([gov, data]) => (
+                      <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
+                        className={`w-full px-2.5 py-2 rounded-lg border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-2 ring-blue-400 ring-offset-1 ring-offset-transparent' : ''}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-white">{gov}</span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${govBadgeStyle(data.status)}`}>{data.status}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{formatPercent(data.online)} online</div>
+                      </button>
+                    ))}
+                  </div>
+                  {/* Horizontal spoke visual */}
+                  <div className="mt-3 flex items-center gap-1">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500/40" />
+                    <div className="flex-1 h-px border-t border-dashed border-blue-500/30" />
+                  </div>
                 </div>
-                <div className="flex gap-2 flex-wrap">
-                  {govEntries.map(([gov, data]) => (
-                    <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
-                      className={`px-3 py-1.5 rounded border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-1 ring-blue-400' : ''}`}>
-                      <div className="text-[11px] font-medium text-white">{gov}</div>
-                      <div className="text-[10px] text-slate-400">{formatPercent(data.online)} online</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Southern */}
-          {(() => {
-            const region = SCHEMATIC_REGIONS[5];
-            const govEntries = region.govs.map(g => [g, GOVERNORATE_DATA[g]] as const).filter(([,d]) => d);
-            const hasCritical = govEntries.some(([,d]) => d.status === 'Critical');
-            const hasWarning  = govEntries.some(([,d]) => d.status === 'Warning');
-            const rc = regionColors[region.color];
-            return (
-              <div className={`rounded-lg border ${rc.border} ${rc.bg} p-3`}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className={`text-xs font-semibold ${rc.text}`}>{region.label}</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded border ${hasCritical ? govBadgeStyle('Critical') : hasWarning ? govBadgeStyle('Warning') : govBadgeStyle('Normal')}`}>
-                    {hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal'}
-                  </span>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  {govEntries.map(([gov, data]) => (
-                    <button key={gov} onClick={() => setSelectedGov(gov === selectedGov ? null : gov)}
-                      className={`px-3 py-1.5 rounded border text-left transition-all ${govStatusStyle(data.status)} ${selectedGov === gov ? 'ring-1 ring-blue-400' : ''}`}>
-                      <div className="text-[11px] font-medium text-white">{gov}</div>
-                      <div className="text-[10px] text-slate-400">{formatPercent(data.online)} online</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
+              );
+            })()}
+          </div>
         </div>
       </div>
 
