@@ -1,26 +1,159 @@
 @import "tailwindcss";
 
+/* ─────────────────────────────────────────────────────────────
+   DESIGN TOKENS
+   ───────────────────────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand palette */
+  --c-bg:          #0B1220;
+  --c-sidebar:     #0F1B2F;
+  --c-card:        #172033;
+  --c-blue:        #2563EB;
+  --c-blue-lt:     #3B82F6;
+  --c-success:     #00D4A6;
+  --c-warning:     #FACC15;
+  --c-danger:      #EF4444;
+  --c-border:      rgba(37, 99, 235, 0.12);
+
+  /* Light palette */
+  --c-bg-light:    #EEF3F8;
+  --c-card-light:  #FFFFFF;
+  --c-text-light:  #0F172A;
+  --c-muted-light: #64748B;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+
+  /* Motion */
+  --transition-theme: 200ms ease;
+
+  /* Spacing / shape */
+  --radius-card:  0.5rem;
+  --shadow-card:  0 1px 3px rgba(15,23,42,0.08), 0 1px 2px rgba(15,23,42,0.05);
+  --shadow-card-hover: 0 4px 12px rgba(15,23,42,0.1), 0 2px 4px rgba(15,23,42,0.06);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* ─────────────────────────────────────────────────────────────
+   BASE
+   ───────────────────────────────────────────────────────────── */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  background: var(--c-bg);
+  color: #e2e8f0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'kern' 1, 'liga' 1;
+}
+* { box-sizing: border-box; }
+
+/* App main content area background (avoids arbitrary-value selector in CSS) */
+.mdms-app-bg { background: var(--c-bg); }
+
+/* ─────────────────────────────────────────────────────────────
+   SCROLLBAR
+   ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #1e3a6e; border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: #2563EB; }
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ─────────────────────────────────────────────────────────────
+   THEME TRANSITIONS — layout + card elements only
+   ───────────────────────────────────────────────────────────── */
+main, main > * {
+  transition:
+    background-color var(--transition-theme),
+    border-color var(--transition-theme),
+    color var(--transition-theme);
+}
+/* Never animate SVG / chart elements — causes jank */
+svg *, path, line, rect, circle, polyline, polygon,
+img, video, canvas, .recharts-wrapper * { transition: none !important; }
+
+/* ─────────────────────────────────────────────────────────────
+   LIGHT THEME — body & main canvas
+   ───────────────────────────────────────────────────────────── */
+html[data-theme="light"] body { background: var(--c-bg-light); color: var(--c-text-light); }
+html[data-theme="light"] .mdms-app-bg { background: var(--c-bg-light); }
+
+/* ── Surfaces ── */
+html[data-theme="light"] main .bg-slate-800\/60,
+html[data-theme="light"] main .bg-slate-800\/50 {
+  background-color: var(--c-card-light) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+html[data-theme="light"] main .bg-slate-800\/80 { background-color: #f8fafc !important; }
+html[data-theme="light"] main .bg-slate-800\/40 { background-color: rgba(255,255,255,0.85) !important; }
+html[data-theme="light"] main .bg-slate-800\/30 { background-color: rgba(255,255,255,0.75) !important; }
+html[data-theme="light"] main .bg-slate-800     { background-color: #f8fafc !important; }
+html[data-theme="light"] main .bg-slate-900     { background-color: #ffffff !important; }
+
+/* ── Table rows — clean enterprise style ── */
+html[data-theme="light"] .mdms-row-even { background-color: #ffffff !important; }
+html[data-theme="light"] .mdms-row-odd  { background-color: #f5f8fc !important; }
+html[data-theme="light"] .mdms-thead    { background-color: #eef2f7 !important; }
+
+/* ── Borders ── */
+html[data-theme="light"] main .border-slate-700\/50,
+html[data-theme="light"] main .border-slate-700\/40,
+html[data-theme="light"] main .border-slate-700\/30,
+html[data-theme="light"] main .border-slate-700\/20 {
+  border-color: rgba(203,213,225,0.65) !important;
+}
+html[data-theme="light"] main .border-slate-700 { border-color: #cbd5e1 !important; }
+html[data-theme="light"] main .border-slate-800 { border-color: #e2e8f0 !important; }
+
+/* ── Text ── */
+html[data-theme="light"] main .text-white     { color: #0f172a !important; }
+html[data-theme="light"] main .text-slate-200 { color: #1e293b !important; }
+html[data-theme="light"] main .text-slate-300 { color: #334155 !important; }
+html[data-theme="light"] main .text-slate-400 { color: #475569 !important; }
+html[data-theme="light"] main .text-slate-500 { color: #64748b !important; }
+html[data-theme="light"] main .text-slate-600 { color: #94a3b8 !important; }
+
+/* ID / reference fields need strong contrast */
+html[data-theme="light"] main .font-mono     { color: #1e40af !important; }
+
+/* ── Links ── */
+html[data-theme="light"] main a.text-blue-400 { color: #1d4ed8 !important; }
+html[data-theme="light"] main a.text-blue-400:hover { color: #1e40af !important; }
+
+/* ── Hover states ── */
+html[data-theme="light"] main .hover\:bg-slate-700\/30:hover { background-color: rgba(226,232,240,0.6) !important; }
+html[data-theme="light"] main .hover\:bg-slate-700\/50:hover { background-color: rgba(203,213,225,0.5) !important; }
+html[data-theme="light"] main .hover\:bg-slate-700:hover     { background-color: rgba(203,213,225,0.5) !important; }
+html[data-theme="light"] main .hover\:bg-slate-800:hover     { background-color: rgba(241,245,249,0.9) !important; }
+html[data-theme="light"] main .hover\:bg-blue-500\/5:hover   { background-color: rgba(37,99,235,0.04) !important; }
+
+/* ── Status / accent card tints ── */
+html[data-theme="light"] main .bg-red-500\/5   { background-color: rgba(239,68,68,0.04) !important; }
+html[data-theme="light"] main .bg-emerald-500\/10 { background-color: rgba(16,185,129,0.06) !important; }
+html[data-theme="light"] main .bg-blue-900\/30 { background-color: rgba(37,99,235,0.05) !important; }
+html[data-theme="light"] main .bg-amber-500\/10 { background-color: rgba(245,158,11,0.06) !important; }
+
+/* ── Recharts grid lines ── */
+html[data-theme="light"] .recharts-cartesian-grid-horizontal line,
+html[data-theme="light"] .recharts-cartesian-grid-vertical line { stroke: #e2e8f0 !important; }
+html[data-theme="light"] .recharts-text { fill: #64748b !important; }
+
+/* ── Input / form elements in light mode ── */
+html[data-theme="light"] main input,
+html[data-theme="light"] main select,
+html[data-theme="light"] main textarea {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   PRINT
+   ───────────────────────────────────────────────────────────── */
+@media print {
+  aside, header { display: none !important; }
+  main { margin: 0 !important; padding: 16px !important; background: white !important; }
+  .no-print { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
