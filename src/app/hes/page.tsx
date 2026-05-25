@@ -8,23 +8,9 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { useToast } from '@/components/ui/toast';
 import { HES_GATEWAYS } from '@/data';
+import { dataAnchorMs } from '@/data/anchor';
 import { formatNumber, formatDateTime, relativeTime, seededRandom } from '@/lib/utils';
 import type { HesGateway } from '@/types';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ChartTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-xs shadow-xl">
-      <div className="font-medium text-slate-300 mb-1">{label}</div>
-      {payload.map((p: { color: string; name: string; value: number }, i: number) => (
-        <div key={i} style={{ color: p.color }}>{p.name}: {p.value}</div>
-      ))}
-    </div>
-  );
-};
-
 // Simulated sync logs
 const SYNC_LOG = Array.from({ length: 10 }, (_, i) => {
   const seed = i * 31 + 7;
@@ -33,7 +19,7 @@ const SYNC_LOG = Array.from({ length: 10 }, (_, i) => {
   return {
     id: `LOG-${i + 1}`,
     gateway: gw.name,
-    timestamp: new Date(Date.now() - seededRandom(seed + 2) * 3600000 * 6).toISOString(),
+    timestamp: new Date(dataAnchorMs() - seededRandom(seed + 2) * 3600000 * 6).toISOString(),
     readsSynced: reads,
     errors: Math.floor(seededRandom(seed + 3) * reads * 0.05),
     status: seededRandom(seed + 4) < 0.85 ? 'Success' : 'Partial',
@@ -73,8 +59,6 @@ export default function HesPage() {
   const totalInbound = gateways.reduce((s, g) => s + g.inboundReads, 0);
   const totalFailed = gateways.reduce((s, g) => s + g.failedReads, 0);
   const avgHealth = gateways.filter(g => g.apiHealth > 0).reduce((s, g) => s + g.apiHealth, 0) / gateways.filter(g => g.apiHealth > 0).length;
-
-  const queueChartData = gateways.map(g => ({ name: g.name.split(' ')[0], queue: g.queueDepth, latency: g.averageLatency }));
 
   const syncLogColumns = [
     { key: 'id', header: '#', render: (l: typeof SYNC_LOG[0]) => <span className="font-mono text-xs text-slate-500">{l.id}</span> },
@@ -180,26 +164,9 @@ export default function HesPage() {
         ))}
       </div>
 
-      {/* Queue depth chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-white mb-1">Queue Depth by Gateway</h3>
-          <p className="text-xs text-slate-500 mb-4">Current pending reads in each HES queue</p>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={queueChartData} margin={{ top: 5, right: 10, bottom: 5, left: -10 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 10 }} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
-              <Tooltip content={<ChartTooltip />} />
-              <Bar dataKey="queue" fill="#3b82f6" radius={[2, 2, 0, 0]} name="Queue Depth" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-white mb-3">Recent Sync Log</h3>
-          <DataTable columns={syncLogColumns} data={SYNC_LOG} pageSize={10} />
-        </div>
+      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
+        <h3 className="text-sm font-semibold text-white mb-3">Recent Sync Log</h3>
+        <DataTable columns={syncLogColumns} data={SYNC_LOG} pageSize={10} />
       </div>
     </div>
   );

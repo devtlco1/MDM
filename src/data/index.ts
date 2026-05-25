@@ -1,276 +1,344 @@
-// Central data exports
 export * from './companies';
 export * from './meters';
+export * from './meter-config';
+export * from './timeline';
 
 import { hoursAgo, daysAgo, generateOrderNo, seededRandom, randomIraqiName } from '@/lib/utils';
-import type { ReadCampaign, VeeException, BillingBatch, RevenueProtectionCase, EnergyBalanceNode, ServiceOrder, EventAlarm, HesGateway, AuditLog, IntegrationSystem, WorkQueueItem, AssetItem } from '@/types';
+import { NATIONAL_KPIS, DISTRIBUTION_COMPANIES } from './companies';
+import { METER_POOL, generateMeterPool } from './meters';
+import { TOTAL_DEPLOYED_METERS, GOVERNORATE_DEPLOYMENT, GOVERNORATE_NETWORK } from './meter-config';
+import { getBillingCycles, getCurrentBillingCycle, randomInHistoryWindow } from './timeline';
+import { buildInitialBillingBatches } from '@/lib/billing-engine';
+import type {
+  ReadCampaign, VeeException, BillingBatch, RevenueProtectionCase,
+  EnergyBalanceNode, ServiceOrder, EventAlarm, HesGateway, AuditLog,
+  IntegrationSystem, WorkQueueItem, AssetItem,
+} from '@/types';
 
-// ─── Read Campaigns ────────────────────────────────────────────────────────
+function pickMeter(seed: number) {
+  return METER_POOL[Math.floor(seededRandom(seed) * METER_POOL.length)];
+}
+
+function campaignNo(iso: string, seq: number) {
+  return `RC-${iso.slice(0, 10).replace(/-/g, '')}-${String(seq).padStart(4, '0')}`;
+}
+
+// ─── Read Campaigns (last ~2 months) ───────────────────────────────────────
 export const INITIAL_CAMPAIGNS: ReadCampaign[] = [
-  { id: 'C1', campaignNo: 'RC-20260518-0041', scope: 'National', readType: 'Billing Cycle Read', executionMode: 'Immediate', status: 'Completed', queued: 0, completed: 98687, failed: 3541, retrying: 0, total: 98687, startedAt: hoursAgo(3), estimatedTimeRemaining: '0m', createdBy: 'System Scheduler' },
-  { id: 'C2', campaignNo: 'RC-20260518-0040', scope: 'Baghdad Distribution Company', readType: 'Daily Consumption', executionMode: 'Scheduled', status: 'In Progress', queued: 4200, completed: 18300, failed: 315, retrying: 182, total: 24815, startedAt: hoursAgo(1), estimatedTimeRemaining: '14m', createdBy: 'Baghdad Operator', company: 'Baghdad Distribution Company' },
-  { id: 'C3', campaignNo: 'RC-20260517-0038', scope: 'South Distribution Company', readType: 'Load Profile', executionMode: 'Immediate', status: 'Completed', queued: 0, completed: 18604, failed: 1146, retrying: 0, total: 18604, startedAt: daysAgo(1), estimatedTimeRemaining: '0m', createdBy: 'South DC Supervisor' },
-  { id: 'C4', campaignNo: 'RC-20260517-0037', scope: 'North Distribution Company', readType: 'Event Log Read', executionMode: 'Retry Failed Meters', status: 'Partial', queued: 214, completed: 15830, failed: 1886, retrying: 214, total: 17930, startedAt: daysAgo(1), estimatedTimeRemaining: '8m', createdBy: 'North DC Supervisor' },
-  { id: 'C5', campaignNo: 'RC-20260516-0035', scope: 'Middle Distribution Company', readType: 'Instant Register Read', executionMode: 'Immediate', status: 'Completed', queued: 0, completed: 17932, failed: 748, retrying: 0, total: 17932, startedAt: daysAgo(2), estimatedTimeRemaining: '0m', createdBy: 'Middle DC Operator' },
+  (() => { const t = randomInHistoryWindow(101); return {
+    id: 'C1', campaignNo: campaignNo(t, 41), scope: 'National', readType: 'Billing Cycle Read',
+    executionMode: 'Immediate', status: 'Completed', queued: 0, completed: TOTAL_DEPLOYED_METERS,
+    failed: 3, retrying: 0, total: TOTAL_DEPLOYED_METERS, startedAt: t,
+    estimatedTimeRemaining: '0m', createdBy: 'System Scheduler',
+  }; })(),
+  (() => { const t = randomInHistoryWindow(102); return {
+    id: 'C2', campaignNo: campaignNo(t, 40), scope: 'Baghdad Distribution Company',
+    readType: 'Daily Consumption', executionMode: 'Scheduled', status: 'Completed',
+    queued: 0, completed: 12, failed: 1, retrying: 0, total: 12,
+    startedAt: t, estimatedTimeRemaining: '0m', createdBy: 'Baghdad Operator',
+    company: 'Baghdad Distribution Company', governorate: 'Baghdad',
+  }; })(),
+  (() => { const t = randomInHistoryWindow(103); return {
+    id: 'C3', campaignNo: campaignNo(t, 38), scope: 'Middle Euphrates Distribution Company',
+    readType: 'Load Profile', executionMode: 'Immediate', status: 'Completed',
+    queued: 0, completed: 12, failed: 0, retrying: 0, total: 12,
+    startedAt: t, estimatedTimeRemaining: '0m', createdBy: 'Najaf Operator',
+    company: 'Middle Euphrates Distribution Company', governorate: 'Najaf',
+  }; })(),
+  (() => { const t = randomInHistoryWindow(104); return {
+    id: 'C4', campaignNo: campaignNo(t, 37), scope: 'North Distribution Company',
+    readType: 'Event Log Read', executionMode: 'Retry Failed Meters', status: 'Partial',
+    queued: 1, completed: 10, failed: 1, retrying: 1, total: 11,
+    startedAt: t, estimatedTimeRemaining: '5m', createdBy: 'North DC Supervisor',
+    company: 'North Distribution Company', governorate: 'Nineveh',
+  }; })(),
+  (() => { const t = hoursAgo(6); return {
+    id: 'C5', campaignNo: campaignNo(t, 35), scope: 'Middle Distribution Company',
+    readType: 'Instant Register Read', executionMode: 'Immediate', status: 'In Progress',
+    queued: 2, completed: 8, failed: 1, retrying: 0, total: 11,
+    startedAt: t, estimatedTimeRemaining: '3m', createdBy: 'Kut Operator',
+    company: 'Middle Distribution Company', governorate: 'Wasit',
+  }; })(),
 ];
 
 // ─── VEE Exceptions ────────────────────────────────────────────────────────
-const VEE_TYPES = ['Missing Interval', 'Negative Consumption', 'Zero Consumption', 'High Consumption Spike', 'Meter Rollover', 'Duplicate Read', 'Time Drift', 'Communication Gap'];
-const VEE_SEVERITIES = ['Critical', 'High', 'Medium', 'Low'] as const;
-const VEE_STATUSES = ['Open', 'Under Review', 'Approved', 'Estimated', 'Edited'] as const;
-const VEE_COMPANIES = ['Baghdad Distribution Company', 'South Distribution Company', 'North Distribution Company', 'Middle Distribution Company', 'Middle Euphrates Distribution Company'];
-const VEE_GOVS = ['Baghdad', 'Basra', 'Nineveh', 'Diyala', 'Najaf'];
-const VEE_ACTIONS = ['Estimate using profile average', 'Apply meter rollover algorithm', 'Flag for field inspection', 'Use previous day consumption', 'Recalculate from register delta', 'Request re-read from HES'];
+const VEE_TYPES = ['Missing Interval', 'Negative Consumption', 'Zero Consumption', 'High Consumption Spike', 'Meter Rollover', 'Communication Gap'];
+const VEE_ACTIONS = ['Estimate using profile average', 'Flag for field inspection', 'Request re-read from HES'];
 
-export const VEE_EXCEPTIONS: VeeException[] = Array.from({ length: 40 }, (_, i) => {
-  const seed = i * 71 + 13;
-  return {
+export const VEE_EXCEPTIONS: VeeException[] = METER_POOL
+  .filter(m => m.billingStatus === 'Pending VEE' || m.readStatus === 'Missing' || m.readStatus === 'Failed')
+  .slice(0, 14)
+  .map((m, i) => ({
     id: `VEE-${i + 1}`,
-    meterNo: `IQ-MTR-2026-${String(Math.floor(seededRandom(seed) * 98000) + 100).padStart(6, '0')}`,
-    customerAccountNo: `IQ-AC-${String(Math.floor(seededRandom(seed + 1) * 90000) + 10000).padStart(8, '0')}`,
-    exceptionType: VEE_TYPES[Math.floor(seededRandom(seed + 2) * VEE_TYPES.length)],
-    severity: VEE_SEVERITIES[Math.floor(seededRandom(seed + 3) * 4)],
-    detectedAt: new Date(Date.now() - seededRandom(seed + 4) * 86400000 * 7).toISOString(),
-    currentValue: parseFloat((seededRandom(seed + 5) * 2000).toFixed(1)),
-    expectedRange: `${(seededRandom(seed + 6) * 300 + 50).toFixed(0)} – ${(seededRandom(seed + 6) * 300 + 400).toFixed(0)} kWh`,
-    status: VEE_STATUSES[Math.floor(seededRandom(seed + 7) * VEE_STATUSES.length)],
-    assignedTo: randomIraqiName(seed + 8),
-    recommendedAction: VEE_ACTIONS[Math.floor(seededRandom(seed + 9) * VEE_ACTIONS.length)],
-    company: VEE_COMPANIES[Math.floor(seededRandom(seed + 10) * 5)],
-    governorate: VEE_GOVS[Math.floor(seededRandom(seed + 11) * 5)],
-  };
-});
+    meterNo: m.meterNo,
+    customerAccountNo: m.customerAccountNo,
+    exceptionType: VEE_TYPES[i % VEE_TYPES.length],
+    severity: (['Critical', 'High', 'Medium', 'Low'] as const)[i % 4],
+    detectedAt: randomInHistoryWindow(i + 200),
+    currentValue: parseFloat((m.monthlyConsumptionKwh * 0.9).toFixed(1)),
+    expectedRange: `${Math.floor(m.monthlyConsumptionKwh * 0.5)} – ${Math.floor(m.monthlyConsumptionKwh * 1.4)} kWh`,
+    status: (['Open', 'Under Review', 'Approved', 'Estimated'] as const)[i % 4],
+    assignedTo: randomIraqiName(i + 3),
+    recommendedAction: VEE_ACTIONS[i % VEE_ACTIONS.length],
+    company: m.company,
+    governorate: m.governorate,
+  }));
 
-// ─── Billing Batches ───────────────────────────────────────────────────────
-import { DISTRIBUTION_COMPANIES } from './companies';
+// ─── Billing Batches (aligned with live meter reads for current cycle) ─────
+export const BILLING_BATCHES: BillingBatch[] = buildInitialBillingBatches();
 
-export const BILLING_BATCHES: BillingBatch[] = DISTRIBUTION_COMPANIES.flatMap(c =>
-  c.governorates.map((gov, gi) => {
-    const seed = c.id.length * 31 + gi * 17;
-    const total = Math.floor(c.totalMeters / c.governorates.length);
-    const approved = Math.floor(total * (0.82 + seededRandom(seed) * 0.1));
-    const estimated = Math.floor(total * (0.05 + seededRandom(seed + 1) * 0.05));
-    const exceptions = total - approved - estimated;
+// ─── Revenue Protection ──────────────────────────────────────────────────────
+const RP_TYPES = ['Meter Cover Open', 'Reverse Energy', 'Magnetic Tamper', 'Bypass Suspected', 'Disconnected But Consuming'];
+
+/** Per-case IQD exposure — sums to 4,500,000 national total */
+const RP_IMPACT_IQD = [
+  420_000, 400_000, 395_000, 380_000, 375_000, 370_000,
+  365_000, 360_000, 355_000, 350_000, 345_000, 335_000,
+];
+
+export const RP_CASES: RevenueProtectionCase[] = METER_POOL
+  .filter(m => m.tamperStatus !== 'Clear')
+  .concat(METER_POOL.filter(m => m.relayStatus === 'Disconnected' && m.monthlyConsumptionKwh > 200).slice(0, 3))
+  .slice(0, 12)
+  .map((m, i) => {
+    const lossKwh = Math.floor(m.monthlyConsumptionKwh * 0.08 + 45 + i * 3);
     return {
-      id: `BB-${c.id}-${gi + 1}`,
-      cycle: 'May 2026',
-      company: c.name,
-      governorate: gov,
-      approvedReads: approved,
-      estimatedReads: estimated,
-      exceptions: Math.max(0, exceptions),
-      totalMeters: total,
-      exportStatus: seededRandom(seed + 2) < 0.3 ? 'Exported' : seededRandom(seed + 2) < 0.7 ? 'Pending' : 'In Progress',
-      billingSyncStatus: seededRandom(seed + 3) < 0.25 ? 'Exported' : seededRandom(seed + 3) < 0.6 ? 'Ready' : 'Pending VEE',
-      generatedAt: new Date(Date.now() - seededRandom(seed + 4) * 86400000 * 3).toISOString(),
-      readiness: parseFloat(((approved / total) * 100).toFixed(1)),
-    } as BillingBatch;
-  })
-);
+      id: `RPC-${i + 1}`,
+      caseNo: `RP-2026-${String(i + 1).padStart(4, '0')}`,
+      meterNo: m.meterNo,
+      customerAccountNo: m.customerAccountNo,
+      transformer: m.transformer,
+      feeder: m.feeder,
+      caseType: RP_TYPES[i % RP_TYPES.length],
+      severity: (['Critical', 'High', 'Medium'] as const)[i % 3],
+      estimatedLossKwh: lossKwh,
+      estimatedRevenueImpact: RP_IMPACT_IQD[i] ?? 300_000,
+      status: (['Open', 'Under Investigation', 'Field Assigned', 'Resolved'] as const)[i % 4],
+      assignedTeam: `${m.governorate} Revenue Unit`,
+      openedAt: randomInHistoryWindow(i + 400),
+      company: m.company,
+      governorate: m.governorate,
+    };
+  });
 
-// ─── Revenue Protection Cases ──────────────────────────────────────────────
-const RP_TYPES = ['Meter Cover Open', 'Terminal Cover Open', 'Reverse Energy', 'Magnetic Tamper', 'Neutral Missing', 'Bypass Suspected', 'Zero Consumption With Active Supply', 'Disconnected But Consuming', 'High Loss Transformer'];
-const RP_STATUSES = ['Open', 'Under Investigation', 'Field Assigned', 'Resolved', 'Escalated'] as const;
-const RP_TEAMS = ['Al-Karkh Field Team', 'Basra Revenue Unit', 'North Investigations', 'Central VEE Team', 'Ministry Audit Unit'];
-
-export const RP_CASES: RevenueProtectionCase[] = Array.from({ length: 35 }, (_, i) => {
-  const seed = i * 53 + 7;
-  const company = DISTRIBUTION_COMPANIES[Math.floor(seededRandom(seed) * 5)];
-  const gov = company.governorates[Math.floor(seededRandom(seed + 1) * company.governorates.length)];
-  const lossKwh = Math.floor(seededRandom(seed + 2) * 15000 + 500);
-  return {
-    id: `RPC-${i + 1}`,
-    caseNo: `RP-2026-${String(i + 1).padStart(4, '0')}`,
-    meterNo: `IQ-MTR-2026-${String(Math.floor(seededRandom(seed + 3) * 90000) + 1000).padStart(6, '0')}`,
-    customerAccountNo: `IQ-AC-${String(Math.floor(seededRandom(seed + 4) * 90000) + 10000).padStart(8, '0')}`,
-    transformer: `DT-${company.id}-${String(Math.floor(seededRandom(seed + 5) * 900) + 100).padStart(5, '0')}`,
-    feeder: `${company.id}-11-${String(Math.floor(seededRandom(seed + 6) * 90) + 10).padStart(3, '0')}`,
-    caseType: RP_TYPES[Math.floor(seededRandom(seed + 7) * RP_TYPES.length)],
-    severity: (['Critical', 'High', 'Medium', 'Low'] as const)[Math.floor(seededRandom(seed + 8) * 4)],
-    estimatedLossKwh: lossKwh,
-    estimatedRevenueImpact: Math.floor(lossKwh * 85000),
-    status: RP_STATUSES[Math.floor(seededRandom(seed + 9) * RP_STATUSES.length)],
-    assignedTeam: RP_TEAMS[Math.floor(seededRandom(seed + 10) * RP_TEAMS.length)],
-    openedAt: new Date(Date.now() - seededRandom(seed + 11) * 86400000 * 30).toISOString(),
-    company: company.name,
-    governorate: gov,
-  };
-});
-
-// ─── Energy Balance Nodes ──────────────────────────────────────────────────
-export const ENERGY_BALANCE_NODES: EnergyBalanceNode[] = DISTRIBUTION_COMPANIES.map((c, ci) => {
-  const seed = ci * 29 + 3;
-  const inputMwh = Math.floor(seededRandom(seed) * 20000 + 10000);
-  const techLoss = parseFloat((seededRandom(seed + 1) * 8 + 3).toFixed(1));
-  const ntlLoss = parseFloat((seededRandom(seed + 2) * 18 + 5).toFixed(1));
-  const totalLoss = parseFloat((techLoss + ntlLoss).toFixed(1));
-  const meteredMwh = Math.floor(inputMwh * (1 - totalLoss / 100));
-  return {
-    id: `EB-${c.id}`,
-    level: 'Company' as const,
-    company: c.name,
-    governorate: '',
-    substation: '',
-    feeder: '',
-    transformer: '',
-    inputEnergyMwh: inputMwh,
-    meteredEnergyMwh: meteredMwh,
-    technicalLossPercent: techLoss,
-    nonTechnicalLossPercent: ntlLoss,
-    totalLossPercent: totalLoss,
-    lossEnergyMwh: inputMwh - meteredMwh,
-    riskLevel: totalLoss > 30 ? 'Critical' : totalLoss > 20 ? 'High' : totalLoss > 12 ? 'Medium' : 'Low',
-    customerCount: c.totalMeters,
-  };
-});
+// ─── Energy Balance (from 57 smart meters — company level for reports) ───────
+export { ENERGY_BALANCE_COMPANY_NODES as ENERGY_BALANCE_NODES } from '@/lib/energy-balance';
 
 // ─── Service Orders ────────────────────────────────────────────────────────
-const SO_TYPES = ['Remote Disconnect', 'Remote Reconnect', 'Relay Status Check', 'Demand Reset', 'Tariff Update', 'Clock Synchronization', 'Load Limitation', 'Firmware Status Check'];
-const SO_EXEC_STATUSES: ServiceOrder['executionStatus'][] = ['Executed', 'Verified', 'Sent to HES', 'Queued', 'Failed'];
-const SO_REASONS = ['Non-payment', 'Tamper confirmed', 'Customer request', 'Court order', 'Safety hazard', 'Meter upgrade', 'Tariff change'];
+const SO_TYPES = ['Remote Disconnect', 'Remote Reconnect', 'Relay Status Check', 'Demand Reset'];
 
-export const SERVICE_ORDERS: ServiceOrder[] = Array.from({ length: 30 }, (_, i) => {
-  const seed = i * 61 + 19;
-  const company = DISTRIBUTION_COMPANIES[Math.floor(seededRandom(seed) * 5)];
-  const gov = company.governorates[Math.floor(seededRandom(seed + 1) * company.governorates.length)];
-  const type = SO_TYPES[Math.floor(seededRandom(seed + 2) * SO_TYPES.length)];
-  const exStatus = SO_EXEC_STATUSES[Math.floor(seededRandom(seed + 3) * SO_EXEC_STATUSES.length)];
-  const createdAt = new Date(Date.now() - seededRandom(seed + 4) * 86400000 * 14).toISOString();
+export const SERVICE_ORDERS: ServiceOrder[] = Array.from({ length: 12 }, (_, i) => {
+  const m = pickMeter(i * 7 + 2);
+  const type = SO_TYPES[i % SO_TYPES.length];
+  const exStatus = (['Executed', 'Verified', 'Sent to HES', 'Queued'] as const)[i % 4];
+  const createdAt = randomInHistoryWindow(i + 500);
   return {
     id: `SO-${i + 1}`,
     orderNo: generateOrderNo('SO', i + 1),
     type,
-    meterNo: `IQ-MTR-2026-${String(Math.floor(seededRandom(seed + 5) * 90000) + 1000).padStart(6, '0')}`,
-    customerAccountNo: `IQ-AC-${String(Math.floor(seededRandom(seed + 6) * 90000) + 10000).padStart(8, '0')}`,
-    customerName: randomIraqiName(seed + 7),
-    reason: SO_REASONS[Math.floor(seededRandom(seed + 8) * SO_REASONS.length)],
-    approvalStatus: seededRandom(seed + 9) < 0.8 ? 'Approved' : 'Pending',
+    meterNo: m.meterNo,
+    customerAccountNo: m.customerAccountNo,
+    customerName: m.customerName,
+    reason: type.includes('Disconnect') ? 'Non-payment' : 'Customer request',
+    approvalStatus: i % 5 === 0 ? 'Pending' : 'Approved',
     executionStatus: exStatus,
     currentStep: exStatus,
-    requestedBy: randomIraqiName(seed + 10),
-    approvedBy: randomIraqiName(seed + 11),
+    requestedBy: randomIraqiName(i),
+    approvedBy: randomIraqiName(i + 1),
     createdAt,
-    completedAt: exStatus === 'Verified' ? new Date(Date.parse(createdAt) + 3600000).toISOString() : '',
-    company: company.name,
-    governorate: gov,
-    priority: seededRandom(seed + 12) < 0.2 ? 'Urgent' : seededRandom(seed + 12) < 0.5 ? 'High' : 'Normal',
+    completedAt: exStatus === 'Verified' ? hoursAgo(i) : '',
+    company: m.company,
+    governorate: m.governorate,
+    priority: i < 2 ? 'Urgent' : 'Normal',
   };
 });
 
 // ─── Events & Alarms ──────────────────────────────────────────────────────
-const EVENT_TYPES = ['Power Outage', 'Power Restore', 'Cover Open', 'Terminal Cover Open', 'Magnetic Field', 'Reverse Current', 'Over Voltage', 'Under Voltage', 'Over Load', 'Communication Lost', 'Relay Operation Failed', 'Clock Drift'];
-const EVENT_STATUSES = ['Active', 'Acknowledged', 'Resolved'] as const;
+const EVENT_TYPES = ['Power Outage', 'Cover Open', 'Magnetic Field', 'Communication Lost', 'Relay Operation Failed'];
 
-export const EVENTS_ALARMS: EventAlarm[] = Array.from({ length: 50 }, (_, i) => {
-  const seed = i * 43 + 11;
-  const company = DISTRIBUTION_COMPANIES[Math.floor(seededRandom(seed) * 5)];
-  const gov = company.governorates[Math.floor(seededRandom(seed + 1) * company.governorates.length)];
-  const type = EVENT_TYPES[Math.floor(seededRandom(seed + 2) * EVENT_TYPES.length)];
-  const isTamper = ['Cover Open', 'Magnetic Field', 'Reverse Current', 'Terminal Cover Open'].includes(type);
+export const EVENTS_ALARMS: EventAlarm[] = Array.from({ length: 18 }, (_, i) => {
+  const m = pickMeter(i * 11 + 5);
+  const type = EVENT_TYPES[i % EVENT_TYPES.length];
+  const isTamper = ['Cover Open', 'Magnetic Field'].includes(type);
   return {
     id: `EVT-${i + 1}`,
-    eventNo: `ALM-2026-${String(i + 1).padStart(5, '0')}`,
+    eventNo: `ALM-2026-${String(i + 1).padStart(4, '0')}`,
     type,
-    severity: isTamper ? (seededRandom(seed + 3) < 0.5 ? 'Critical' : 'High') : (['Critical', 'High', 'Medium', 'Low', 'Info'] as const)[Math.floor(seededRandom(seed + 4) * 5)],
-    meterNo: `IQ-MTR-2026-${String(Math.floor(seededRandom(seed + 5) * 90000) + 1000).padStart(6, '0')}`,
-    customerAccountNo: `IQ-AC-${String(Math.floor(seededRandom(seed + 6) * 90000) + 10000).padStart(8, '0')}`,
-    location: gov,
-    company: company.name,
-    governorate: gov,
-    feeder: `${company.id}-11-${String(Math.floor(seededRandom(seed + 7) * 90) + 10).padStart(3, '0')}`,
-    detectedAt: new Date(Date.now() - seededRandom(seed + 8) * 86400000 * 5).toISOString(),
-    status: EVENT_STATUSES[Math.floor(seededRandom(seed + 9) * 3)],
-    source: seededRandom(seed + 10) < 0.6 ? 'HES Gateway' : seededRandom(seed + 10) < 0.8 ? 'MDMS VEE Engine' : 'Field Report',
-    acknowledgedBy: seededRandom(seed + 11) < 0.5 ? randomIraqiName(seed + 12) : undefined,
+    severity: isTamper ? 'High' : (['Critical', 'Medium', 'Low'] as const)[i % 3],
+    meterNo: m.meterNo,
+    customerAccountNo: m.customerAccountNo,
+    location: m.sector,
+    company: m.company,
+    governorate: m.governorate,
+    feeder: m.feeder,
+    detectedAt: randomInHistoryWindow(i + 600),
+    status: (['Active', 'Acknowledged', 'Resolved'] as const)[i % 3],
+    source: 'Sunrise HES',
+    acknowledgedBy: i % 2 === 0 ? randomIraqiName(i) : undefined,
   };
 });
 
-// ─── HES Gateways ─────────────────────────────────────────────────────────
+// ─── HES — Sunrise only ────────────────────────────────────────────────────
 export const HES_GATEWAYS: HesGateway[] = [
-  { id: 'HES-1', name: 'Sunrise HES', vendor: 'Sunrise Smart Technology', status: 'Connected', connectedMeters: 42180, lastSync: new Date(Date.now() - 4 * 60000).toISOString(), inboundReads: 41850, failedReads: 1240, averageLatency: 214, queueDepth: 382, apiHealth: 98.7, protocol: 'DLMS/COSEM', endpoint: 'hes.sunrise.iq:8443', region: 'Baghdad, Middle Euphrates' },
-  { id: 'HES-2', name: 'Itron HES', vendor: 'Itron Inc.', status: 'Connected', connectedMeters: 27930, lastSync: new Date(Date.now() - 9 * 60000).toISOString(), inboundReads: 27514, failedReads: 892, averageLatency: 318, queueDepth: 215, apiHealth: 97.2, protocol: 'ANSI C12.22', endpoint: 'hes.itron.iq:9443', region: 'South, North' },
-  { id: 'HES-3', name: 'Fluentgrid UHES', vendor: 'Fluentgrid Limited', status: 'Degraded', connectedMeters: 17932, lastSync: new Date(Date.now() - 38 * 60000).toISOString(), inboundReads: 16480, failedReads: 3120, averageLatency: 892, queueDepth: 1840, apiHealth: 84.1, protocol: 'IEC 61968/61970', endpoint: 'uhes.fluentgrid.iq:7443', region: 'Middle (Diyala, Wasit, Anbar)' },
-  { id: 'HES-4', name: 'Legacy AMR Import', vendor: 'Internal', status: 'Maintenance', connectedMeters: 8645, lastSync: new Date(Date.now() - 4 * 3600000).toISOString(), inboundReads: 0, failedReads: 0, averageLatency: 0, queueDepth: 0, apiHealth: 0, protocol: 'CSV/FTP', endpoint: 'amr-import.moe.gov.iq:21', region: 'Legacy AMR meters (pre-smart)' },
-  { id: 'HES-5', name: 'Manual Field Import', vendor: 'Field Operations', status: 'Connected', connectedMeters: 2000, lastSync: new Date(Date.now() - 6 * 3600000).toISOString(), inboundReads: 1870, failedReads: 130, averageLatency: 0, queueDepth: 0, apiHealth: 100, protocol: 'Excel Upload', endpoint: 'N/A (manual upload portal)', region: 'Remote / disconnected areas' },
+  {
+    id: 'HES-1',
+    name: 'Sunrise HES',
+    vendor: 'Sunrise Smart Technology',
+    status: 'Connected',
+    connectedMeters: TOTAL_DEPLOYED_METERS,
+    lastSync: hoursAgo(0.05),
+    inboundReads: TOTAL_DEPLOYED_METERS - 4,
+    failedReads: 4,
+    averageLatency: 186,
+    queueDepth: 2,
+    apiHealth: 99.1,
+    protocol: 'DLMS/COSEM',
+    endpoint: 'hes.sunrise.iq:8443',
+    region: 'Baghdad · Najaf · Wasit · Nineveh · Maysan',
+  },
+];
+
+// ─── Integration — Sunrise HES only ────────────────────────────────────────
+export const INTEGRATION_SYSTEMS: IntegrationSystem[] = [
+  {
+    id: 'INT-HES-1',
+    name: 'Sunrise HES',
+    category: 'Head End System',
+    status: 'Connected',
+    lastSync: hoursAgo(0.05),
+    direction: 'Bidirectional',
+    protocol: 'DLMS/COSEM over TLS',
+    queue: 2,
+    errorRate: 0.2,
+    owner: 'MDMS Operations — MOE',
+    description: 'National smart meter head-end — sole active integration',
+  },
 ];
 
 // ─── Audit Logs ────────────────────────────────────────────────────────────
-const AUDIT_ACTIONS = ['Remote Disconnect Executed', 'Meter Read Requested', 'VEE Exception Approved', 'Billing Export Initiated', 'Alarm Acknowledged', 'Campaign Launched', 'User Login', 'Role Modified', 'Service Order Approved', 'Revenue Case Assigned'];
-const AUDIT_ENTITIES = ['SmartMeter', 'ServiceOrder', 'VeeException', 'BillingBatch', 'EventAlarm', 'ReadCampaign', 'UserAccount', 'SystemRole'];
-const AUDIT_USERS = ['Ministry.Operator', 'Baghdad.Supervisor', 'South.Operator', 'VEE.Analyst', 'Billing.Manager', 'System.Scheduler', 'Field.Engineer'];
+const AUDIT_ACTIONS = ['Remote Disconnect Executed', 'Meter Read Requested', 'VEE Exception Approved', 'Billing Export Initiated', 'Relay Status Changed', 'Campaign Launched'];
 
-export const AUDIT_LOGS: AuditLog[] = Array.from({ length: 60 }, (_, i) => {
-  const seed = i * 37 + 5;
+export const AUDIT_LOGS: AuditLog[] = Array.from({ length: 24 }, (_, i) => {
+  const m = pickMeter(i * 13);
   return {
     id: `AUD-${i + 1}`,
-    timestamp: new Date(Date.now() - seededRandom(seed) * 86400000 * 7).toISOString(),
-    user: AUDIT_USERS[Math.floor(seededRandom(seed + 1) * AUDIT_USERS.length)],
-    role: seededRandom(seed + 2) < 0.3 ? 'Ministry Operator' : seededRandom(seed + 2) < 0.6 ? 'Company Supervisor' : 'VEE Analyst',
-    action: AUDIT_ACTIONS[Math.floor(seededRandom(seed + 3) * AUDIT_ACTIONS.length)],
-    entity: AUDIT_ENTITIES[Math.floor(seededRandom(seed + 4) * AUDIT_ENTITIES.length)],
-    entityId: `IQ-MTR-2026-${String(Math.floor(seededRandom(seed + 5) * 90000) + 1000).padStart(6, '0')}`,
-    result: seededRandom(seed + 6) < 0.9 ? 'Success' : seededRandom(seed + 6) < 0.97 ? 'Failed' : 'Pending',
-    ipAddress: `10.${Math.floor(seededRandom(seed + 7) * 255)}.${Math.floor(seededRandom(seed + 8) * 255)}.${Math.floor(seededRandom(seed + 9) * 255)}`,
-    details: `Action performed on entity via MDMS UAT environment`,
-    company: DISTRIBUTION_COMPANIES[Math.floor(seededRandom(seed + 10) * 5)].name,
+    timestamp: randomInHistoryWindow(i + 700),
+    user: 'Ministry.Operator',
+    role: 'Ministry Operator',
+    action: AUDIT_ACTIONS[i % AUDIT_ACTIONS.length],
+    entity: 'SmartMeter',
+    entityId: m.meterNo,
+    result: 'Success',
+    ipAddress: `10.12.${(i % 20) + 1}.${(i % 200) + 10}`,
+    details: `Action on meter ${m.meterNo} — ${m.governorate}`,
+    company: m.company,
   };
 });
-
-// ─── Integration Systems ───────────────────────────────────────────────────
-export const INTEGRATION_SYSTEMS: IntegrationSystem[] = [
-  { id: 'INT-1', name: 'Billing / CIS System', category: 'Core', status: 'Connected', lastSync: hoursAgo(1), direction: 'Bidirectional', protocol: 'REST API / SFTP', queue: 42, errorRate: 0.3, owner: 'IT Directorate - MOE', description: 'Customer billing and account management' },
-  { id: 'INT-2', name: 'ERP System', category: 'Core', status: 'Connected', lastSync: hoursAgo(6), direction: 'Bidirectional', protocol: 'SAP BAPI', queue: 8, errorRate: 0.1, owner: 'Finance Directorate', description: 'Financial and inventory integration' },
-  { id: 'INT-3', name: 'GIS Platform', category: 'Spatial', status: 'Degraded', lastSync: hoursAgo(12), direction: 'Bidirectional', protocol: 'WFS/WMS', queue: 0, errorRate: 3.2, owner: 'Technical Directorate', description: 'Network asset spatial data' },
-  { id: 'INT-4', name: 'Payment Gateway', category: 'Revenue', status: 'Connected', lastSync: hoursAgo(0.5), direction: 'Inbound', protocol: 'REST / TLS', queue: 180, errorRate: 0.0, owner: 'Finance Directorate', description: 'Customer payment processing' },
-  { id: 'INT-5', name: 'Customer Portal', category: 'Customer', status: 'Connected', lastSync: hoursAgo(0.1), direction: 'Bidirectional', protocol: 'GraphQL API', queue: 91, errorRate: 0.5, owner: 'IT Directorate', description: 'Self-service customer interface' },
-  { id: 'INT-6', name: 'Mobile Workforce', category: 'Field', status: 'Connected', lastSync: hoursAgo(2), direction: 'Bidirectional', protocol: 'REST API', queue: 24, errorRate: 0.8, owner: 'Field Operations', description: 'Field engineer mobile application' },
-  { id: 'INT-7', name: 'National Data Center', category: 'Infrastructure', status: 'Connected', lastSync: hoursAgo(0.25), direction: 'Outbound', protocol: 'Replication / TLS', queue: 0, errorRate: 0.0, owner: 'Ministry ICT', description: 'Central government data repository' },
-  { id: 'INT-8', name: 'SMS Gateway', category: 'Notification', status: 'Connected', lastSync: hoursAgo(0.05), direction: 'Outbound', protocol: 'SMPP', queue: 312, errorRate: 1.2, owner: 'Communications', description: 'Customer SMS notifications' },
-  { id: 'INT-9', name: 'Ministry Executive Dashboard', category: 'Reporting', status: 'Maintenance', lastSync: daysAgo(1), direction: 'Outbound', protocol: 'OData', queue: 0, errorRate: 0.0, owner: 'Minister Office', description: 'Executive KPI reporting dashboard' },
-];
 
 // ─── Work Queue ────────────────────────────────────────────────────────────
-const WQ_TYPES = ['VEE Exception Review', 'Billing Approval', 'Service Order Approval', 'Field Inspection', 'Tamper Investigation', 'Revenue Case Review', 'Campaign Review', 'System Alert Response'];
-const WQ_STATUSES = ['Pending', 'In Progress', 'Awaiting Approval', 'Overdue'] as const;
-
-export const WORK_QUEUE: WorkQueueItem[] = Array.from({ length: 25 }, (_, i) => {
-  const seed = i * 47 + 23;
-  const createdDaysAgo = Math.floor(seededRandom(seed) * 5);
-  return {
+export const WORK_QUEUE: WorkQueueItem[] = [
+  ...VEE_EXCEPTIONS.slice(0, 6).map((v, i) => ({
     id: `WQ-${i + 1}`,
     taskNo: `TASK-2026-${String(i + 1).padStart(4, '0')}`,
-    type: WQ_TYPES[Math.floor(seededRandom(seed + 1) * WQ_TYPES.length)],
-    priority: seededRandom(seed + 2) < 0.15 ? 'Urgent' : seededRandom(seed + 2) < 0.4 ? 'High' : seededRandom(seed + 2) < 0.8 ? 'Normal' : 'Low',
-    status: WQ_STATUSES[Math.floor(seededRandom(seed + 3) * 4)],
-    assignedTo: randomIraqiName(seed + 4),
-    createdAt: daysAgo(createdDaysAgo),
-    dueDate: daysAgo(-Math.floor(seededRandom(seed + 5) * 5)),
-    description: `Review and action required for ${WQ_TYPES[Math.floor(seededRandom(seed + 1) * WQ_TYPES.length)].toLowerCase()} item`,
+    type: 'VEE Exception Review',
+    priority: v.severity === 'Critical' ? 'Urgent' as const : 'High' as const,
+    status: 'Pending' as const,
+    assignedTo: v.assignedTo,
+    createdAt: v.detectedAt,
+    dueDate: daysAgo(-2),
+    description: `Review ${v.exceptionType} for ${v.meterNo}`,
     relatedEntity: 'SmartMeter',
-    relatedEntityId: `IQ-MTR-2026-${String(Math.floor(seededRandom(seed + 6) * 90000) + 1000).padStart(6, '0')}`,
-  };
-});
+    relatedEntityId: v.meterNo,
+  })),
+  ...RP_CASES.slice(0, 4).map((c, i) => ({
+    id: `WQ-V-${i + 7}`,
+    taskNo: `TASK-2026-${String(i + 7).padStart(4, '0')}`,
+    type: 'Revenue Case Review',
+    priority: 'High' as const,
+    status: 'In Progress' as const,
+    assignedTo: c.assignedTeam,
+    createdAt: c.openedAt,
+    dueDate: daysAgo(-1),
+    description: `${c.caseType} — ${c.meterNo}`,
+    relatedEntity: 'SmartMeter',
+    relatedEntityId: c.meterNo,
+  })),
+];
 
 // ─── Asset Registry ────────────────────────────────────────────────────────
-export const ASSET_ITEMS: AssetItem[] = Array.from({ length: 30 }, (_, i) => {
-  const seed = i * 59 + 17;
-  const company = DISTRIBUTION_COMPANIES[Math.floor(seededRandom(seed) * 5)];
-  const types = ['Smart Meter', 'Communication Module', 'Transformer', 'Feeder'] as const;
-  const manufacturers = ['Sunrise Smart', 'Itron', 'ABB', 'Schneider', 'Hexing', 'Siemens'];
-  const statuses = ['Active', 'Inactive', 'Faulty', 'In Warehouse'] as const;
-  return {
-    id: `AST-${i + 1}`,
-    assetNo: `ASSET-${String(i + 1).padStart(5, '0')}`,
-    type: types[Math.floor(seededRandom(seed + 1) * 4)],
-    manufacturer: manufacturers[Math.floor(seededRandom(seed + 2) * manufacturers.length)],
-    model: `Model-${String(Math.floor(seededRandom(seed + 3) * 900) + 100)}`,
-    serialNo: `SN-${String(Math.floor(seededRandom(seed + 4) * 9000000) + 1000000)}`,
-    status: statuses[Math.floor(seededRandom(seed + 5) * 4)],
-    location: company.governorates[Math.floor(seededRandom(seed + 6) * company.governorates.length)],
-    company: company.name,
-    governorate: company.governorates[Math.floor(seededRandom(seed + 7) * company.governorates.length)],
-    installedDate: new Date(Date.now() - seededRandom(seed + 8) * 86400000 * 1000).toISOString().split('T')[0],
-    warrantyExpiry: new Date(Date.now() + seededRandom(seed + 9) * 86400000 * 1000).toISOString().split('T')[0],
-    firmware: seededRandom(seed + 10) < 0.7 ? `v${Math.floor(seededRandom(seed + 11) * 5) + 1}.${Math.floor(seededRandom(seed + 12) * 10)}.${Math.floor(seededRandom(seed + 13) * 10)}` : undefined,
-  };
-});
+function buildAssetRegistry(): AssetItem[] {
+  const meterAssets: AssetItem[] = METER_POOL.map((m, i) => ({
+    id: `AST-M-${String(i + 1).padStart(4, '0')}`,
+    assetNo: `ASSET-M-${String(i + 1).padStart(4, '0')}`,
+    type: 'Smart Meter' as const,
+    manufacturer: 'Sunrise Smart',
+    model: m.meterType,
+    serialNo: m.meterNo,
+    status: m.communicationStatus === 'Offline' ? 'Faulty' as const : 'Active' as const,
+    location: `${m.sector}, ${m.governorate}`,
+    company: m.company,
+    governorate: m.governorate,
+    installedDate: m.installDate,
+    warrantyExpiry: new Date(new Date(m.installDate).getFullYear() + 3, 11, 31).toISOString().split('T')[0],
+    firmware: m.firmware,
+  }));
+
+  const commAssets: AssetItem[] = METER_POOL.map((m, i) => ({
+    id: `AST-C-${String(i + 1).padStart(4, '0')}`,
+    assetNo: `ASSET-C-${String(i + 1).padStart(4, '0')}`,
+    type: 'Communication Module' as const,
+    manufacturer: 'Sunrise Smart',
+    model: 'GPRS / 4G Module',
+    serialNo: `COM-${m.meterNo}`,
+    status: m.communicationStatus === 'Offline' ? 'Faulty' as const : 'Active' as const,
+    location: `${m.sector}, ${m.governorate} · paired ${m.meterNo}`,
+    company: m.company,
+    governorate: m.governorate,
+    installedDate: m.installDate,
+    warrantyExpiry: new Date(new Date(m.installDate).getFullYear() + 2, 11, 31).toISOString().split('T')[0],
+    firmware: 'v2.1.4',
+  }));
+
+  const networkAssets: AssetItem[] = GOVERNORATE_DEPLOYMENT.flatMap((deploy, gi) => {
+    const net = GOVERNORATE_NETWORK[deploy.key];
+    const company = DISTRIBUTION_COMPANIES.find(c => c.id === deploy.companyId)!;
+    const govMeters = METER_POOL.filter(m => m.governorate === deploy.key);
+    const installed = govMeters[0]?.installDate ?? '2026-03-01';
+
+    const feeder: AssetItem = {
+      id: `AST-F-${deploy.key}`,
+      assetNo: `ASSET-F-${String(gi + 1).padStart(2, '0')}`,
+      type: 'Feeder',
+      manufacturer: 'National Grid Equipment',
+      model: '11 kV Distribution Feeder',
+      serialNo: net.feeder,
+      status: 'Active',
+      location: `${net.substation} · ${deploy.label}`,
+      company: company.name,
+      governorate: deploy.key,
+      installedDate: installed,
+      warrantyExpiry: '2029-12-31',
+    };
+
+    const transformer: AssetItem = {
+      id: `AST-T-${deploy.key}`,
+      assetNo: `ASSET-T-${String(gi + 1).padStart(2, '0')}`,
+      type: 'Transformer',
+      manufacturer: 'National Grid Equipment',
+      model: '11/0.4 kV Distribution Transformer',
+      serialNo: net.transformer,
+      status: 'Active',
+      location: `${net.feeder} · ${deploy.label} · ${govMeters.length} meters`,
+      company: company.name,
+      governorate: deploy.key,
+      installedDate: installed,
+      warrantyExpiry: '2030-06-30',
+    };
+
+    return [feeder, transformer];
+  });
+
+  return [...meterAssets, ...commAssets, ...networkAssets];
+}
+
+export const ASSET_ITEMS: AssetItem[] = buildAssetRegistry();

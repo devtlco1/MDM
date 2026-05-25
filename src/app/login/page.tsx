@@ -2,34 +2,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Lock, Shield } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-
-function HexLogoMark({ size = 72 }: { size?: number }) {
-  const hex = (r: number) => {
-    const s = (r * 0.866).toFixed(2);
-    const h = (r * 0.5).toFixed(2);
-    return `0,${-r} ${s},${-h} ${s},${h} 0,${r} ${-s},${h} ${-s},${-h}`;
-  };
-  const vb = size;
-  const cx = size / 2;
-  const radii = [cx * 0.73, cx * 0.58, cx * 0.42, cx * 0.27, cx * 0.135];
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${vb} ${vb}`} fill="none" aria-hidden="true">
-      <rect width={vb} height={vb} rx={vb * 0.23} fill="#1e3a6e" />
-      <g transform={`translate(${cx},${cx})`}>
-        {radii.map((r, i) => (
-          <polygon
-            key={r}
-            points={hex(r)}
-            stroke="white"
-            strokeWidth="1.4"
-            fill="none"
-            opacity={parseFloat((0.95 - i * 0.12).toFixed(2))}
-          />
-        ))}
-      </g>
-    </svg>
-  );
-}
+import { MdmsBrandMark } from '@/components/ui/mdms-brand-mark';
 
 export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
@@ -84,7 +57,7 @@ export default function LoginPage() {
         />
 
         <div className="relative z-10 flex flex-col items-center text-center px-12">
-          <HexLogoMark size={88} />
+          <MdmsBrandMark size={88} />
           <h1
             className="mt-7 font-bold tracking-tight"
             style={{ color: '#FFFFFF', fontSize: '2.1rem', lineHeight: 1.15, letterSpacing: '-0.025em' }}
@@ -117,7 +90,7 @@ export default function LoginPage() {
 
           {/* Mobile logo (hidden on md+) */}
           <div className="flex flex-col items-center text-center mb-8 md:hidden">
-            <HexLogoMark size={52} />
+            <MdmsBrandMark size={52} />
             <h1 className="text-lg font-bold mt-4 mdms-login-title tracking-tight">Iraq National MDMS</h1>
             <p className="text-xs mt-1 tracking-widest uppercase mdms-login-sub">
               Ministry of Electricity · Republic of Iraq

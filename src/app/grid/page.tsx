@@ -8,8 +8,11 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
-import { DISTRIBUTION_COMPANIES, NATIONAL_KPIS } from '@/data/companies';
-import { formatPercent, formatNumber, relativeTime, statusColor, seededRandom } from '@/lib/utils';
+import { DISTRIBUTION_COMPANIES, NATIONAL_KPIS, GOVERNORATE_LABELS } from '@/data/companies';
+import { GOVERNORATE_DEPLOYMENT } from '@/data/meter-config';
+import { METER_POOL } from '@/data/meters';
+import { exportGridReport } from '@/lib/export';
+import { formatPercent, formatNumber, relativeTime } from '@/lib/utils';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
@@ -27,23 +30,19 @@ const ChartTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-const GOV_DETAILS: Record<string, { lossIndex: number; meters: number; online: number; status: 'Normal' | 'Warning' | 'Critical' }> = {
-  Baghdad: { lossIndex: 18.4, meters: 24815, online: 95.6, status: 'Normal' },
-  Diyala: { lossIndex: 24.1, meters: 6200, online: 93.2, status: 'Warning' },
-  Wasit: { lossIndex: 22.8, meters: 5900, online: 94.1, status: 'Warning' },
-  Anbar: { lossIndex: 21.3, meters: 5832, online: 94.8, status: 'Normal' },
-  Najaf: { lossIndex: 20.9, meters: 5200, online: 95.1, status: 'Normal' },
-  Karbala: { lossIndex: 22.4, meters: 4800, online: 93.8, status: 'Warning' },
-  Babil: { lossIndex: 21.1, meters: 4906, online: 95.3, status: 'Normal' },
-  Diwaniyah: { lossIndex: 23.0, meters: 4500, online: 94.2, status: 'Warning' },
-  Basra: { lossIndex: 26.3, meters: 6200, online: 91.8, status: 'Critical' },
-  Maysan: { lossIndex: 25.1, meters: 4501, online: 92.4, status: 'Critical' },
-  'Dhi Qar': { lossIndex: 24.8, meters: 4300, online: 93.0, status: 'Warning' },
-  Muthanna: { lossIndex: 23.6, meters: 3603, online: 93.7, status: 'Warning' },
-  Nineveh: { lossIndex: 23.4, meters: 7200, online: 93.1, status: 'Warning' },
-  Kirkuk: { lossIndex: 22.8, meters: 5500, online: 93.9, status: 'Warning' },
-  'Salah Al-Din': { lossIndex: 20.7, meters: 5230, online: 94.6, status: 'Normal' },
-};
+const GOV_DETAILS = Object.fromEntries(
+  GOVERNORATE_DEPLOYMENT.map(g => {
+    const company = DISTRIBUTION_COMPANIES.find(c => c.id === g.companyId)!;
+    const govMeters = METER_POOL.filter(m => m.governorate === g.key);
+    const online = govMeters.filter(m => m.communicationStatus === 'Online').length;
+    return [g.key, {
+      lossIndex: company.lossIndex,
+      meters: govMeters.length,
+      online: govMeters.length ? parseFloat(((online / govMeters.length) * 100).toFixed(1)) : 0,
+      status: (company.lossIndex > 23 ? 'Warning' : 'Normal') as 'Normal' | 'Warning' | 'Critical',
+    }];
+  })
+);
 
 const statusBadgeColor = (s: string) => {
   if (s === 'Critical') return 'text-red-400 bg-red-400/10 border-red-400/20';
@@ -150,7 +149,7 @@ export default function NationalGridPage() {
         icon={Globe}
         iconColor="text-blue-400"
       >
-        <Button variant="ghost" size="sm" icon={Download} onClick={() => success('Report Exported', 'National Grid report downloaded successfully')}>Export Report</Button>
+        <Button variant="ghost" size="sm" icon={Download} onClick={() => { exportGridReport(); success('Report Exported', 'Governorate performance report downloaded'); }}>Export Report</Button>
       </PageHeader>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -215,10 +214,11 @@ export default function NationalGridPage() {
           <h3 className="text-sm font-semibold text-white mb-3">Governorate Status Overview</h3>
           <div className="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
             {allGovs.map(({ gov, company }) => {
-              const detail = GOV_DETAILS[gov] ?? { lossIndex: 22, meters: 5000, online: 93, status: 'Warning' as const };
+              const detail = GOV_DETAILS[gov] ?? { lossIndex: 20, meters: 0, online: 0, status: 'Warning' as const };
+              const govLabel = GOVERNORATE_LABELS[gov] ?? gov;
               return (
                 <div key={gov} className="bg-slate-800 border border-slate-700/40 rounded-lg p-2">
-                  <div className="text-xs font-semibold text-white truncate">{gov}</div>
+                  <div className="text-xs font-semibold text-white truncate">{GOVERNORATE_LABELS[gov] ?? gov}</div>
                   <div className="text-xs text-slate-500 truncate mb-1.5">{company}</div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">{formatPercent(detail.online)}</span>

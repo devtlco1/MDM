@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { MdmsBrandMark } from '@/components/ui/mdms-brand-mark';
 import {
   LayoutDashboard, Globe, Gauge, Radio, FlaskConical, Receipt, ShieldAlert,
   Zap, Cpu, Bell, Server, Map, BarChart3, Puzzle, Database,
@@ -56,11 +57,31 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-export function Sidebar() {
+export function Sidebar({
+  mobileOpen = false,
+  onClose,
+}: {
+  mobileOpen?: boolean;
+  onClose?: () => void;
+}) {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed left-0 top-14 bottom-0 w-60 overflow-y-auto z-30 flex flex-col mdms-sidebar">
+    <aside
+      className={cn(
+        'fixed left-0 top-14 bottom-0 w-60 overflow-y-auto z-30 flex flex-col mdms-sidebar transition-transform duration-200',
+        'lg:translate-x-0',
+        mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      )}
+    >
+      <div className="px-3 pt-3 pb-2 flex items-center gap-2.5 border-b border-slate-700/40 lg:hidden">
+        <MdmsBrandMark size={28} />
+        <div className="min-w-0 leading-none">
+          <div className="text-xs font-semibold text-white truncate">Iraq National MDMS</div>
+          <div className="text-[9px] text-slate-500 uppercase tracking-wider truncate">Ministry of Electricity</div>
+        </div>
+      </div>
+
       <nav className="flex-1 px-2 py-3 space-y-5">
         {GROUPS.map(group => (
           <div key={group.label}>
@@ -77,6 +98,7 @@ export function Sidebar() {
                     key={href}
                     href={href}
                     title={label}
+                    onClick={onClose}
                     className={cn(
                       'flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium border',
                       active ? 'mdms-nav-active' : 'mdms-nav-item'

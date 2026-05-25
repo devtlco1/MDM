@@ -11,14 +11,20 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { generateMeterPool } from '@/data/meters';
 import { DISTRIBUTION_COMPANIES } from '@/data/companies';
-import { formatNumber, formatDateTime, relativeTime, statusColor, severityColor, seededRandom } from '@/lib/utils';
-import type { SmartMeter } from '@/types';
-
-const METERS = generateMeterPool(500);
+import { formatNumber, formatDateTime, relativeTime, seededRandom } from '@/lib/utils';
+import type { RelayStatus, SmartMeter } from '@/types';
 
 const READ_STEPS = ['Queued', 'Contacting HES', 'Meter Responded', 'Validating', 'Completed'];
 
-function ActionMenu({ meter, onReadNow }: { meter: SmartMeter; onReadNow: () => void }) {
+function ActionMenu({
+  meter,
+  onReadNow,
+  onRelayChange,
+}: {
+  meter: SmartMeter;
+  onReadNow: () => void;
+  onRelayChange: (meterId: string, connected: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const { info, success } = useToast();
   return (
@@ -31,8 +37,8 @@ function ActionMenu({ meter, onReadNow }: { meter: SmartMeter; onReadNow: () => 
             {[
               { label: 'Read Now', icon: RefreshCw, action: () => { setOpen(false); onReadNow(); } },
               { label: 'Load Profile', icon: BarChart2, action: () => { setOpen(false); info('Load Profile Requested', `15-minute interval load profile queued for ${meter.meterNo}`); } },
-              { label: 'Remote Connect', icon: Plug, action: () => { setOpen(false); success('Command Sent', `Remote connect queued for ${meter.meterNo}`); } },
-              { label: 'Remote Disconnect', icon: PlugZap, action: () => { setOpen(false); info('Disconnect Queued', `Requires approval — pending authorization for ${meter.meterNo}`); } },
+              { label: 'Remote Connect', icon: Plug, action: () => { setOpen(false); onRelayChange(meter.id, true); success('Relay Connected', `${meter.meterNo} — supply restored`); } },
+              { label: 'Remote Disconnect', icon: PlugZap, action: () => { setOpen(false); onRelayChange(meter.id, false); info('Relay Disconnected', `${meter.meterNo} — supply disconnected`); } },
               { label: 'Ping Meter', icon: Radio, action: () => { setOpen(false); success('Ping Sent', `Signal quality check sent to ${meter.meterNo} — response expected in 5s`); } },
               { label: 'View Events', icon: Bell, action: () => { setOpen(false); info('Events', `Loading event log for ${meter.meterNo} — ${Math.floor(Math.random() * 40) + 5} events found`); } },
               { label: 'Open Work Order', icon: ClipboardList, action: () => { setOpen(false); success('Work Order Created', `WO-${String(Date.now()).slice(-6)} created for ${meter.meterNo}`); } },
@@ -51,6 +57,7 @@ function ActionMenu({ meter, onReadNow }: { meter: SmartMeter; onReadNow: () => 
 
 export default function MetersPage() {
   const { success, info } = useToast();
+  const [meters, setMeters] = useState<SmartMeter[]>(() => [...generateMeterPool()]);
   const [companyFilter, setCompanyFilter] = useState('');
   const [govFilter, setGovFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -68,7 +75,12 @@ export default function MetersPage() {
     return [...new Set(govs)].map(g => ({ value: g, label: g }));
   }, [companyFilter]);
 
-  const filtered = useMemo(() => METERS.filter(m => {
+  const setRelayStatus = (meterId: string, connected: boolean) => {
+    const relayStatus: RelayStatus = connected ? 'Connected' : 'Disconnected';
+    setMeters(prev => prev.map(m => (m.id === meterId ? { ...m, relayStatus } : m)));
+  };
+
+  const filtered = useMemo(() => meters.filter(m => {
     if (companyFilter && m.companyId !== companyFilter) return false;
     if (govFilter && m.governorate !== govFilter) return false;
     if (statusFilter && m.relayStatus !== statusFilter) return false;
@@ -79,11 +91,12 @@ export default function MetersPage() {
       if (!m.meterNo.toLowerCase().includes(s) && !m.customerAccountNo.toLowerCase().includes(s) && !m.customerName.toLowerCase().includes(s)) return false;
     }
     return true;
-  }), [companyFilter, govFilter, statusFilter, commFilter, tamperFilter, search]);
+  }), [meters, companyFilter, govFilter, statusFilter, commFilter, tamperFilter, search]);
 
-  const online = METERS.filter(m => m.communicationStatus === 'Online').length;
-  const offline = METERS.filter(m => m.communicationStatus === 'Offline').length;
-  const tamper = METERS.filter(m => m.tamperStatus !== 'Clear').length;
+  const online = meters.filter(m => m.communicationStatus === 'Online').length;
+  const offline = meters.filter(m => m.communicationStatus === 'Offline').length;
+  const tamper = meters.filter(m => m.tamperStatus !== 'Clear').length;
+  const connected = meters.filter(m => m.relayStatus === 'Connected').length;
 
   function startRead() {
     setReadStep(0);
@@ -95,7 +108,7 @@ export default function MetersPage() {
           'Active Energy Import': `${(seededRandom(seed) * 50000 + 10000).toFixed(1)} kWh`,
           Voltage: `${(seededRandom(seed + 1) * 20 + 220).toFixed(1)} V`,
           Current: `${(seededRandom(seed + 2) * 40 + 5).toFixed(2)} A`,
-          'Relay Status': 'Connected',
+          'Relay Status': selectedMeter?.relayStatus ?? 'Unknown',
           'Signal Quality': `${Math.floor(seededRandom(seed + 3) * 40 + 60)}%`,
           Timestamp: new Date().toISOString(),
         });
@@ -116,34 +129,35 @@ export default function MetersPage() {
     { key: 'lastSeen', header: 'Last Seen', render: (m: SmartMeter) => <span className="text-xs text-slate-400">{relativeTime(m.lastSeen)}</span> },
     {
       key: 'relayStatus', header: 'Relay',
-      render: (m: SmartMeter) => <Badge variant="status">{m.relayStatus}</Badge>,
+      render: (m: SmartMeter) => (
+        <Badge variant="status" className={m.relayStatus === 'Connected' ? '!text-emerald-400 !bg-emerald-400/10 !border-emerald-400/25' : '!text-red-400 !bg-red-400/10 !border-red-400/25'}>
+          {m.relayStatus}
+        </Badge>
+      ),
     },
     {
       key: 'communicationStatus', header: 'Comm. Status',
       render: (m: SmartMeter) => <Badge variant="status">{m.communicationStatus}</Badge>,
     },
     {
-      key: 'tamperStatus', header: 'Tamper',
-      render: (m: SmartMeter) => (
-        <Badge variant={m.tamperStatus === 'Clear' ? 'status' : 'severity'}>
-          {m.tamperStatus}
-        </Badge>
-      ),
-    },
-    {
       key: 'actions', header: 'Actions',
       render: (m: SmartMeter) => (
-        <ActionMenu meter={m} onReadNow={() => { setSelectedMeter(m); setReadStep(-1); setReadResult(null); }} />
+        <ActionMenu
+          meter={m}
+          onReadNow={() => { setSelectedMeter(m); setReadStep(-1); setReadResult(null); }}
+          onRelayChange={setRelayStatus}
+        />
       ),
     },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Meter Operations" description="View and manage all smart meters across the national network" icon={Gauge} iconColor="text-blue-400" />
+      <PageHeader title="Meter Operations" description="57 smart meters across Baghdad, Najaf, Wasit (Kut), Nineveh, and Maysan (Amarah)" icon={Gauge} iconColor="text-blue-400" />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard title="Total Displayed" value={filtered.length} icon={Gauge} iconColor="text-blue-400" subtitle={`of ${METERS.length} in pool`} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <KpiCard title="Total Displayed" value={filtered.length} icon={Gauge} iconColor="text-blue-400" subtitle={`of ${meters.length} in pool`} />
+        <KpiCard title="Relay Connected" value={connected} icon={Plug} iconColor="text-emerald-400" subtitle="Supply on" />
         <KpiCard title="Online" value={online} icon={Wifi} iconColor="text-emerald-400" subtitle="Communicating now" />
         <KpiCard title="Offline" value={offline} icon={WifiOff} iconColor="text-red-400" subtitle="Not responding" />
         <KpiCard title="Tamper Cases" value={tamper} icon={ShieldAlert} iconColor="text-amber-400" subtitle="Suspected + confirmed" />
@@ -152,12 +166,12 @@ export default function MetersPage() {
       {/* Filters */}
       <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-3">
         <div className="flex flex-wrap gap-2">
-          <Select options={DISTRIBUTION_COMPANIES.map(c => ({ value: c.id, label: c.shortName }))} placeholder="All Companies" value={companyFilter} onChange={e => setCompanyFilter(e.target.value)} className="w-44" />
-          <Select options={govOptions} placeholder="All Governorates" value={govFilter} onChange={e => setGovFilter(e.target.value)} className="w-40" />
-          <Select options={[{ value: 'Connected', label: 'Connected' }, { value: 'Disconnected', label: 'Disconnected' }]} placeholder="Relay Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-36" />
-          <Select options={[{ value: 'Online', label: 'Online' }, { value: 'Offline', label: 'Offline' }, { value: 'Intermittent', label: 'Intermittent' }]} placeholder="Comm. Status" value={commFilter} onChange={e => setCommFilter(e.target.value)} className="w-36" />
-          <Select options={[{ value: 'Clear', label: 'Clear' }, { value: 'Suspected', label: 'Suspected' }, { value: 'Confirmed', label: 'Confirmed' }]} placeholder="Tamper Status" value={tamperFilter} onChange={e => setTamperFilter(e.target.value)} className="w-36" />
-          <Input placeholder="Search meter no., account, name..." value={search} onChange={e => setSearch(e.target.value)} className="w-64" />
+          <Select options={DISTRIBUTION_COMPANIES.map(c => ({ value: c.id, label: c.shortName }))} placeholder="All Companies" value={companyFilter} onChange={e => setCompanyFilter(e.target.value)} className="w-full sm:w-44" />
+          <Select options={govOptions} placeholder="All Governorates" value={govFilter} onChange={e => setGovFilter(e.target.value)} className="w-full sm:w-40" />
+          <Select options={[{ value: 'Connected', label: 'Connected' }, { value: 'Disconnected', label: 'Disconnected' }]} placeholder="Relay Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-full sm:w-36" />
+          <Select options={[{ value: 'Online', label: 'Online' }, { value: 'Offline', label: 'Offline' }, { value: 'Intermittent', label: 'Intermittent' }]} placeholder="Comm. Status" value={commFilter} onChange={e => setCommFilter(e.target.value)} className="w-full sm:w-36" />
+          <Select options={[{ value: 'Clear', label: 'Clear' }, { value: 'Suspected', label: 'Suspected' }, { value: 'Confirmed', label: 'Confirmed' }]} placeholder="Tamper Status" value={tamperFilter} onChange={e => setTamperFilter(e.target.value)} className="w-full sm:w-36" />
+          <Input placeholder="Search meter no., account, name..." value={search} onChange={e => setSearch(e.target.value)} className="w-full sm:flex-1 sm:min-w-[200px]" />
           {(companyFilter || govFilter || statusFilter || commFilter || tamperFilter || search) && (
             <Button variant="ghost" size="sm" onClick={() => { setCompanyFilter(''); setGovFilter(''); setStatusFilter(''); setCommFilter(''); setTamperFilter(''); setSearch(''); }}>Clear</Button>
           )}

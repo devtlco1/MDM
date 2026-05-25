@@ -105,6 +105,25 @@ export interface BillingBatch {
   billingSyncStatus: 'Pending' | 'Ready' | 'Exported' | 'Reconciled' | 'Rejected by Billing';
   generatedAt: string;
   readiness: number;
+  scopeType?: 'National' | 'Company' | 'Governorate' | 'Feeder' | 'Single Meter';
+  scopeLabel?: string;
+  feeder?: string;
+  meterNo?: string;
+  totalConsumptionKwh?: number;
+  totalAmountIqd?: number;
+}
+
+export interface BillingLineItem {
+  meterNo: string;
+  customerAccountNo: string;
+  customerName: string;
+  governorate: string;
+  feeder: string;
+  previousKwh: number;
+  currentKwh: number;
+  consumptionKwh: number;
+  billingStatus: string;
+  amountIqd: number;
 }
 
 export interface RevenueProtectionCase {

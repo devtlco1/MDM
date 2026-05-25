@@ -1,5 +1,5 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { FlaskConical, AlertTriangle, CheckCircle, Clock, XCircle, BarChart2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { KpiCard } from '@/components/ui/kpi-card';
@@ -10,23 +10,9 @@ import { useToast } from '@/components/ui/toast';
 import { VEE_EXCEPTIONS } from '@/data';
 import { formatDateTime, formatNumber, severityColor } from '@/lib/utils';
 import type { VeeException } from '@/types';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const TABS = ['Validation Exceptions', 'Estimated Reads', 'Edited Reads', 'Approved for Billing', 'Rejected Reads'] as const;
 type Tab = typeof TABS[number];
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ChartTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-xs shadow-xl">
-      <div className="font-medium text-slate-300 mb-1">{label}</div>
-      {payload.map((p: { color: string; name: string; value: number }, i: number) => (
-        <div key={i} style={{ color: p.color }}>{p.name}: {p.value}</div>
-      ))}
-    </div>
-  );
-};
 
 export default function VeePage() {
   const { success, info, warning } = useToast();
@@ -51,13 +37,6 @@ export default function VeePage() {
   function updateStatus(id: string, status: VeeException['status']) {
     setExceptions(prev => prev.map(e => e.id === id ? { ...e, status } : e));
   }
-
-  // Exception type distribution
-  const typeChart = useMemo(() => {
-    const map: Record<string, number> = {};
-    exceptions.forEach(e => { map[e.exceptionType] = (map[e.exceptionType] ?? 0) + 1; });
-    return Object.entries(map).map(([name, count]) => ({ name: name.split(' ').slice(0, 2).join(' '), count })).sort((a, b) => b.count - a.count);
-  }, [exceptions]);
 
   const severityCounts = {
     Critical: exceptions.filter(e => e.severity === 'Critical').length,
@@ -150,29 +129,13 @@ export default function VeePage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-          <DataTable
-            columns={activeTab === 'Approved for Billing' ? approvedColumns : exceptionColumns}
-            data={tabData[activeTab]}
-            pageSize={8}
-            emptyMessage="No records in this category."
-          />
-        </div>
-
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-white mb-1">Exception Type Distribution</h3>
-          <p className="text-xs text-slate-500 mb-4">Count of each exception type across all records</p>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={typeChart} layout="vertical" margin={{ top: 0, right: 10, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis type="number" tick={{ fill: '#64748b', fontSize: 10 }} />
-              <YAxis dataKey="name" type="category" tick={{ fill: '#94a3b8', fontSize: 9 }} width={90} />
-              <Tooltip content={<ChartTooltip />} />
-              <Bar dataKey="count" fill="#8b5cf6" radius={[0, 3, 3, 0]} name="Count" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
+        <DataTable
+          columns={activeTab === 'Approved for Billing' ? approvedColumns : exceptionColumns}
+          data={tabData[activeTab]}
+          pageSize={10}
+          emptyMessage="No records in this category."
+        />
       </div>
     </div>
   );

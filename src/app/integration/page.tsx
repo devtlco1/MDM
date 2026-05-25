@@ -9,6 +9,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { INTEGRATION_SYSTEMS } from '@/data';
+import { dataAnchorMs } from '@/data/anchor';
 import { formatDateTime, relativeTime, seededRandom } from '@/lib/utils';
 import type { IntegrationSystem } from '@/types';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -32,26 +33,17 @@ const generateLog = (system: IntegrationSystem) => Array.from({ length: 5 }, (_,
   const ok = seededRandom(seed) > 0.15;
   return {
     id: `L${i}`,
-    timestamp: new Date(Date.now() - seededRandom(seed + 1) * 3600000 * 12).toISOString(),
+    timestamp: new Date(dataAnchorMs() - seededRandom(seed + 1) * 3600000 * 12).toISOString(),
     event: ok ? 'Sync Completed' : 'Connection Timeout',
     status: ok ? 'Success' : 'Failed',
-    records: ok ? Math.floor(seededRandom(seed + 2) * 2000 + 100) : 0,
+    records: ok ? Math.floor(seededRandom(seed + 2) * 40 + 5) : 0,
     duration: `${Math.floor(seededRandom(seed + 3) * 5000 + 200)}ms`,
   };
 });
 
-// Architecture flow nodes
 const ARCH_NODES = [
-  { id: 'mdms', label: 'MDMS Core', role: 'center', color: 'blue' },
-  { id: 'billing', label: 'Billing / CIS', role: 'spoke', color: 'teal' },
-  { id: 'erp', label: 'ERP System', role: 'spoke', color: 'purple' },
-  { id: 'gis', label: 'GIS Platform', role: 'spoke', color: 'green' },
-  { id: 'payment', label: 'Payment Gateway', role: 'spoke', color: 'emerald' },
-  { id: 'portal', label: 'Customer Portal', role: 'spoke', color: 'cyan' },
-  { id: 'mobile', label: 'Mobile Workforce', role: 'spoke', color: 'indigo' },
-  { id: 'ndc', label: 'Nat. Data Center', role: 'spoke', color: 'slate' },
-  { id: 'sms', label: 'SMS Gateway', role: 'spoke', color: 'amber' },
-  { id: 'exec', label: 'Exec. Dashboard', role: 'spoke', color: 'pink' },
+  { id: 'mdms', label: 'MDMS Core', color: 'blue' },
+  { id: 'hes', label: 'Sunrise HES', color: 'green' },
 ];
 
 const nodeColor: Record<string, string> = {
@@ -182,43 +174,15 @@ export default function IntegrationPage() {
         {/* Architecture overview */}
         <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
           <h3 className="text-sm font-semibold text-white mb-1">Integration Architecture</h3>
-          <p className="text-xs text-slate-500 mb-4">MDMS hub-and-spoke integration topology</p>
-          <div className="relative flex items-center justify-center" style={{ height: 200 }}>
-            {/* Center node */}
-            <div className={`absolute z-10 px-3 py-2 rounded-lg border-2 text-xs font-bold text-center ${nodeColor.blue}`} style={{ width: 80, textAlign: 'center' }}>
-              MDMS Core
+          <p className="text-xs text-slate-500 mb-4">MDMS ↔ Sunrise HES (DLMS/COSEM) — sole active integration</p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 py-6">
+            <div className={`px-5 py-3 rounded-lg border-2 text-sm font-bold ${nodeColor.blue}`}>MDMS Core</div>
+            <div className="flex items-center gap-2 text-emerald-400 text-xs font-medium">
+              <span className="hidden sm:inline">────</span>
+              <span>DLMS/COSEM · TLS</span>
+              <span className="hidden sm:inline">────</span>
             </div>
-            {/* Spoke nodes arranged in a circle */}
-            {ARCH_NODES.slice(1).map((node, i) => {
-              const total = ARCH_NODES.length - 1;
-              const angle = (i / total) * 2 * Math.PI - Math.PI / 2;
-              const r = 78;
-              const x = Math.cos(angle) * r;
-              const y = Math.sin(angle) * r;
-              return (
-                <div key={node.id} className={`absolute px-1.5 py-1 rounded border text-center ${nodeColor[node.color]}`}
-                  style={{ width: 68, fontSize: 9, lineHeight: '1.2', left: `calc(50% + ${x}px - 34px)`, top: `calc(50% + ${y}px - 18px)` }}>
-                  {node.label}
-                </div>
-              );
-            })}
-            {/* SVG lines from center */}
-            <svg className="absolute inset-0" width="100%" height="100%">
-              {ARCH_NODES.slice(1).map((node, i) => {
-                const total = ARCH_NODES.length - 1;
-                const angle = (i / total) * 2 * Math.PI - Math.PI / 2;
-                const r = 78;
-                const cx = 50;
-                const cy = 50;
-                const ex = cx + (Math.cos(angle) * r / 2);
-                const ey = cy + (Math.sin(angle) * r / 2);
-                const sys = INTEGRATION_SYSTEMS.find(s => s.name.toLowerCase().includes(node.label.split(' ')[0].toLowerCase()));
-                const color = !sys ? '#334155' : sys.status === 'Connected' ? '#10b981' : sys.status === 'Degraded' ? '#f59e0b' : '#475569';
-                return (
-                  <line key={node.id} x1={`${cx}%`} y1={`${cy}%`} x2={`${ex}%`} y2={`${ey}%`} stroke={color} strokeWidth={1} strokeDasharray={sys?.status !== 'Connected' ? '3 2' : 'none'} opacity={0.5} />
-                );
-              })}
-            </svg>
+            <div className={`px-5 py-3 rounded-lg border-2 text-sm font-bold ${nodeColor.green}`}>Sunrise HES</div>
           </div>
         </div>
       </div>
@@ -227,7 +191,7 @@ export default function IntegrationPage() {
       <Modal open={!!viewLog} onClose={() => setViewLog(null)} title={`Integration Log — ${viewLog?.name}`} subtitle={viewLog?.description} size="lg">
         {viewLog && (
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
               <div className="bg-slate-800 rounded-lg p-2.5">
                 <div className="text-slate-400 mb-0.5">Status</div>
                 <Badge variant="status">{viewLog.status}</Badge>

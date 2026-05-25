@@ -152,12 +152,12 @@ export default function RevenuePage() {
 
         <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
           <h3 className="text-sm font-semibold text-white mb-1">Revenue Exposure by Company</h3>
-          <p className="text-xs text-slate-500 mb-3">Estimated IQD at risk per distribution company</p>
+          <p className="text-xs text-slate-500 mb-3">Estimated IQD at risk per distribution company (national total ~4.5M IQD)</p>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={revenueByCompany} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
               <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 10 }} />
-              <YAxis tickFormatter={(v) => `${(v / 1e9).toFixed(1)}B`} tick={{ fill: '#64748b', fontSize: 10 }} />
+              <YAxis tickFormatter={(v) => `${(v / 1_000_000).toFixed(1)}M`} tick={{ fill: '#64748b', fontSize: 10 }} />
               <Tooltip content={<ChartTooltip />} />
               <Bar dataKey="revenue" fill="#ef4444" radius={[2, 2, 0, 0]} name="Revenue at Risk (IQD)" />
             </BarChart>

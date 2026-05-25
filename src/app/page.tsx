@@ -10,6 +10,8 @@ import { KpiCard } from '@/components/ui/kpi-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NATIONAL_KPIS, DISTRIBUTION_COMPANIES } from '@/data/companies';
+import { getCurrentBillingCycle, getMonthlyTrendLabels, getWeeklyTrendLabels, daysSinceInstall } from '@/data/timeline';
+import { exportDashboardSummary } from '@/lib/export';
 import { EVENTS_ALARMS } from '@/data';
 import { formatPercent, formatIQD, relativeTime } from '@/lib/utils';
 import {
@@ -17,15 +19,17 @@ import {
   Tooltip, ResponsiveContainer,
 } from 'recharts';
 
-const READ_TREND = [
-  { day: 'May 12', rate: 94.1 }, { day: 'May 13', rate: 95.3 }, { day: 'May 14', rate: 94.8 },
-  { day: 'May 15', rate: 96.1 }, { day: 'May 16', rate: 95.7 }, { day: 'May 17', rate: 96.9 }, { day: 'May 18', rate: 96.4 },
-];
+const readLabels = getWeeklyTrendLabels(8);
+const READ_TREND = readLabels.map((day, i) => ({
+  day,
+  rate: parseFloat((93.5 + i * 0.35 + (i % 2) * 0.4).toFixed(1)),
+}));
 
-const LOSS_TREND = [
-  { month: 'Nov', loss: 24.1 }, { month: 'Dec', loss: 23.8 }, { month: 'Jan', loss: 23.2 },
-  { month: 'Feb', loss: 22.7 }, { month: 'Mar', loss: 22.1 }, { month: 'Apr', loss: 21.9 }, { month: 'May', loss: 21.7 },
-];
+const lossMonths = getMonthlyTrendLabels(3);
+const LOSS_TREND = lossMonths.map((m, i) => ({
+  month: m.month,
+  loss: parseFloat((22.5 - i * 0.7 + (i === 2 ? NATIONAL_KPIS.nationalLossIndex - 21.8 : 0)).toFixed(1)),
+}));
 
 const BILLING_DATA = DISTRIBUTION_COMPANIES.map(c => ({ name: c.shortName, readiness: c.billingReadiness }));
 
@@ -43,14 +47,10 @@ const ChartTooltip = ({ active, payload, label }: any) => {
 };
 
 const SYSTEM_HEALTH = [
-  { label: 'MDMS Application Server', status: 'Healthy', detail: 'CPU 12% · Memory 38%', ok: true },
-  { label: 'VEE Processing Engine', status: 'Healthy', detail: 'Queue: 7,912 items', ok: true },
-  { label: 'HES Gateway — Sunrise', status: 'Connected', detail: 'Latency 214ms', ok: true },
-  { label: 'HES Gateway — Fluentgrid', status: 'Degraded', detail: 'Latency 892ms', ok: false },
-  { label: 'Billing / CIS Integration', status: 'Connected', detail: 'Last sync: 1h ago', ok: true },
-  { label: 'Database Cluster', status: 'Healthy', detail: 'Replication lag: 0ms', ok: true },
-  { label: 'GIS Integration', status: 'Degraded', detail: 'Reconnecting…', ok: false },
-  { label: 'Meter Data Platform', status: 'Healthy', detail: '98,687 meters loaded', ok: true },
+  { label: 'MDMS Application', status: 'Healthy', detail: 'All modules operational', ok: true },
+  { label: 'Sunrise HES', status: 'Connected', detail: `DLMS/COSEM · ${NATIONAL_KPIS.totalMeters} meters`, ok: true },
+  { label: 'VEE Engine', status: 'Healthy', detail: `Queue: ${NATIONAL_KPIS.readsUnderVee} reads`, ok: true },
+  { label: 'Meter Data Platform', status: 'Healthy', detail: `${NATIONAL_KPIS.onlineMeters}/${NATIONAL_KPIS.totalMeters} online`, ok: true },
 ];
 
 export default function CommandCenter() {
@@ -75,7 +75,7 @@ export default function CommandCenter() {
       >
         <span className="text-xs text-slate-500">Updated {relativeTime(lastRefresh.toISOString())}</span>
         <Button variant="secondary" size="sm" icon={RefreshCw} loading={refreshing} onClick={handleRefresh}>Refresh</Button>
-        <Button variant="ghost" size="sm" icon={Download} onClick={() => { const ts = new Date().toISOString().split('T')[0]; const a = document.createElement('a'); a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(`Iraq National MDMS — Command Center Export\nDate: ${ts}\nTotal Meters: ${NATIONAL_KPIS.totalMeters.toLocaleString()}\nOnline Meters: ${NATIONAL_KPIS.onlineMeters.toLocaleString()}\nRead Success Rate: ${NATIONAL_KPIS.readSuccessRate}%\nNational Loss Index: ${NATIONAL_KPIS.nationalLossIndex}%`); a.download = `MDMS-Dashboard-${ts}.txt`; a.click(); }}>Export</Button>
+        <Button variant="ghost" size="sm" icon={Download} onClick={() => exportDashboardSummary({ totalMeters: NATIONAL_KPIS.totalMeters, onlineMeters: NATIONAL_KPIS.onlineMeters, readSuccessRate: NATIONAL_KPIS.readSuccessRate, nationalLossIndex: NATIONAL_KPIS.nationalLossIndex })}>Export</Button>
       </PageHeader>
 
       {/* Operational Status Banner */}
@@ -88,9 +88,9 @@ export default function CommandCenter() {
           <div className="w-px h-4 bg-slate-700" />
           <p className="text-xs text-slate-400 leading-relaxed">
             All 8 distribution companies reporting normally ·{' '}
-            Campaign <span className="text-slate-300 font-medium">RC-20260518-0041</span> completed at{' '}
+            Operational for <span className="text-slate-300 font-medium">{daysSinceInstall()} days</span> · last national campaign at{' '}
             <span className="text-slate-300 font-medium">96.4% success</span> ·{' '}
-            Fluentgrid UHES gateway degraded — field team notified
+            Sunrise HES sync complete — all governorates online
           </p>
         </div>
       </div>
@@ -212,7 +212,7 @@ export default function CommandCenter() {
         <div className="lg:col-span-2 bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-white">Distribution Company Performance</h3>
-            <span className="text-[10px] text-slate-600 uppercase tracking-widest">May 2026</span>
+            <span className="text-[10px] text-slate-600 uppercase tracking-widest">{getCurrentBillingCycle()}</span>
           </div>
           <div className="space-y-1.5">
             {DISTRIBUTION_COMPANIES.map(c => (
@@ -247,7 +247,7 @@ export default function CommandCenter() {
           <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-white">Billing Readiness</h3>
-              <span className="text-[10px] text-slate-600">May 2026</span>
+              <span className="text-[10px] text-slate-600">{getCurrentBillingCycle()}</span>
             </div>
             <ResponsiveContainer width="100%" height={120}>
               <BarChart data={BILLING_DATA} layout="vertical" margin={{ top: 0, right: 5, bottom: 0, left: 0 }}>

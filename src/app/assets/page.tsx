@@ -45,6 +45,8 @@ export default function AssetsPage() {
   const tabType = TAB_TYPE_MAP[activeTab];
   const tabData = ASSET_ITEMS.filter(a => a.type === tabType);
 
+  const countByTab = (tab: Tab) => ASSET_ITEMS.filter(a => a.type === TAB_TYPE_MAP[tab]).length;
+
   const filtered = tabData.filter(a => {
     if (companyFilter && !a.company.includes(companyFilter)) return false;
     if (statusFilter && a.status !== statusFilter) return false;
@@ -104,7 +106,7 @@ export default function AssetsPage() {
         {TABS.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === tab ? 'border-blue-400 text-blue-300' : 'border-transparent text-slate-400 hover:text-slate-300'}`}>
             {tab}
-            <span className="ml-2 text-xs bg-slate-700 px-1.5 py-0.5 rounded-full">{tabData.length}</span>
+            <span className="ml-2 text-xs bg-slate-700 px-1.5 py-0.5 rounded-full">{countByTab(tab)}</span>
           </button>
         ))}
       </div>

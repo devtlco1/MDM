@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Radio, Plus, CheckCircle, AlertCircle, Clock, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { KpiCard } from '@/components/ui/kpi-card';
@@ -10,7 +10,8 @@ import { Select } from '@/components/ui/select';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { INITIAL_CAMPAIGNS } from '@/data';
-import { DISTRIBUTION_COMPANIES } from '@/data/companies';
+import { DISTRIBUTION_COMPANIES, NATIONAL_KPIS } from '@/data/companies';
+import { METER_POOL } from '@/data/meters';
 import { formatDateTime, relativeTime, generateCampaignNo } from '@/lib/utils';
 import type { ReadCampaign } from '@/types';
 
@@ -19,8 +20,27 @@ const READ_TYPES = ['Instant Register Read', 'Daily Consumption', 'Load Profile'
 const EXEC_MODES = ['Immediate', 'Scheduled', 'Retry Failed Meters'];
 const ALL_GOVS = DISTRIBUTION_COMPANIES.flatMap(c => c.governorates);
 
+const EXEC_STEPS = [
+  'Dispatching to Sunrise HES',
+  'Contacting meters in scope',
+  'Reading registers (DLMS/COSEM)',
+  'Validating reads',
+  'Finalizing campaign results',
+];
+
+function resolveScopeTotal(scopeType: string, scopeValue: string): number {
+  if (scopeType === 'National') return NATIONAL_KPIS.totalMeters;
+  if (scopeType === 'Company') {
+    return DISTRIBUTION_COMPANIES.find(c => c.name === scopeValue)?.totalMeters ?? 11;
+  }
+  if (scopeType === 'Governorate') {
+    return METER_POOL.filter(m => m.governorate === scopeValue).length || 11;
+  }
+  return 11;
+}
+
 export default function CampaignsPage() {
-  const { success, info, error } = useToast();
+  const { success, info } = useToast();
   const [campaigns, setCampaigns] = useState<ReadCampaign[]>(INITIAL_CAMPAIGNS);
   const [showWizard, setShowWizard] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
@@ -29,23 +49,75 @@ export default function CampaignsPage() {
   const [readType, setReadType] = useState('Billing Cycle Read');
   const [execMode, setExecMode] = useState('Immediate');
   const [launching, setLaunching] = useState(false);
+  const [execModal, setExecModal] = useState<{
+    campaign: ReadCampaign;
+    step: number;
+    done: boolean;
+    successCount: number;
+    failedCount: number;
+  } | null>(null);
+  const execTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Simulate active campaign progress
   useEffect(() => {
     const timer = setInterval(() => {
       setCampaigns(prev => prev.map(c => {
         if (c.status !== 'In Progress') return c;
-        const step = Math.min(Math.floor(Math.random() * 300), c.queued);
-        return { ...c, queued: Math.max(0, c.queued - step), completed: Math.min(c.total, c.completed + step) };
+        const step = Math.min(Math.floor(Math.random() * 80) + 20, c.queued);
+        const completed = Math.min(c.total, c.completed + step);
+        const queued = Math.max(0, c.total - completed);
+        if (completed >= c.total) {
+          return { ...c, completed: c.total, queued: 0, failed: c.failed, status: 'Completed' as const, estimatedTimeRemaining: '—' };
+        }
+        return { ...c, queued, completed };
       }));
     }, 2000);
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => () => {
+    if (execTimerRef.current) clearTimeout(execTimerRef.current);
+  }, []);
+
+  function runCampaignExecution(campaign: ReadCampaign) {
+    setExecModal({ campaign, step: 0, done: false, successCount: 0, failedCount: 0 });
+
+    const runStep = (step: number) => {
+      if (step >= EXEC_STEPS.length) {
+        const failed = Math.max(0, Math.floor(campaign.total * 0.03));
+        const successCount = campaign.total - failed;
+        const finished: ReadCampaign = {
+          ...campaign,
+          status: 'Completed',
+          queued: 0,
+          completed: successCount,
+          failed,
+          retrying: 0,
+          estimatedTimeRemaining: '—',
+        };
+        setCampaigns(prev => prev.map(c => (c.id === campaign.id ? finished : c)));
+        setExecModal({
+          campaign: finished,
+          step: EXEC_STEPS.length,
+          done: true,
+          successCount,
+          failedCount: failed,
+        });
+        success(
+          'Campaign Completed Successfully',
+          `${campaign.campaignNo}: ${successCount.toLocaleString()} reads OK · ${failed} failed`,
+        );
+        return;
+      }
+      setExecModal(prev => prev ? { ...prev, step } : null);
+      execTimerRef.current = setTimeout(() => runStep(step + 1), 900);
+    };
+    runStep(0);
+  }
+
   function launchCampaign() {
     setLaunching(true);
     const scopeLabel = scopeType === 'National' ? 'National' : scopeValue || scopeType;
-    const total = scopeType === 'National' ? 98687 : Math.floor(Math.random() * 20000 + 5000);
+    const total = resolveScopeTotal(scopeType, scopeValue);
     const newCampaign: ReadCampaign = {
       id: `C-${Date.now()}`,
       campaignNo: generateCampaignNo(),
@@ -59,9 +131,10 @@ export default function CampaignsPage() {
       retrying: 0,
       total,
       startedAt: new Date().toISOString(),
-      estimatedTimeRemaining: '~18m',
+      estimatedTimeRemaining: '~4m',
       createdBy: 'Ministry.Operator',
     };
+
     setTimeout(() => {
       setCampaigns(prev => [newCampaign, ...prev]);
       setLaunching(false);
@@ -71,13 +144,13 @@ export default function CampaignsPage() {
       setScopeValue('');
       setReadType('Billing Cycle Read');
       setExecMode('Immediate');
-      success('Campaign Launched', `${newCampaign.campaignNo} — ${newCampaign.readType}`);
-    }, 1200);
+      runCampaignExecution(newCampaign);
+    }, 600);
   }
 
   const active = campaigns.filter(c => c.status === 'In Progress').length;
   const completedToday = campaigns.filter(c => c.status === 'Completed').reduce((s, c) => s + c.completed, 0);
-  const avgSuccess = campaigns.filter(c => c.total > 0).reduce((s, c) => s + (c.completed / c.total * 100), 0) / campaigns.length;
+  const avgSuccess = campaigns.filter(c => c.total > 0).reduce((s, c) => s + (c.completed / c.total * 100), 0) / Math.max(campaigns.length, 1);
   const failedRetry = campaigns.reduce((s, c) => s + c.failed, 0);
 
   const columns = [
@@ -85,10 +158,7 @@ export default function CampaignsPage() {
     { key: 'scope', header: 'Scope', render: (c: ReadCampaign) => <span className="text-xs font-medium text-white">{c.scope}</span> },
     { key: 'readType', header: 'Read Type', render: (c: ReadCampaign) => <span className="text-xs text-slate-300">{c.readType}</span> },
     { key: 'executionMode', header: 'Mode', render: (c: ReadCampaign) => <Badge>{c.executionMode}</Badge> },
-    {
-      key: 'status', header: 'Status',
-      render: (c: ReadCampaign) => <Badge variant="status">{c.status}</Badge>,
-    },
+    { key: 'status', header: 'Status', render: (c: ReadCampaign) => <Badge variant="status">{c.status}</Badge> },
     {
       key: 'progress', header: 'Progress',
       render: (c: ReadCampaign) => {
@@ -118,7 +188,7 @@ export default function CampaignsPage() {
       render: (c: ReadCampaign) => (
         <div className="flex gap-1">
           {c.status === 'In Progress' && (
-            <Button variant="warning" size="sm" onClick={() => { setCampaigns(prev => prev.map(x => x.id === c.id ? { ...x, status: 'Completed' } : x)); info('Stopped', `Campaign ${c.campaignNo} stopped`); }}>Stop</Button>
+            <Button variant="warning" size="sm" onClick={() => { setCampaigns(prev => prev.map(x => x.id === c.id ? { ...x, status: 'Completed', queued: 0, completed: x.total } : x)); info('Stopped', `Campaign ${c.campaignNo} stopped`); }}>Stop</Button>
           )}
           {(c.status === 'Partial' || c.failed > 0) && (
             <Button variant="secondary" size="sm" onClick={() => info('Retry', `Retrying ${c.failed} failed meters`)}>Retry</Button>
@@ -127,6 +197,8 @@ export default function CampaignsPage() {
       ),
     },
   ];
+
+  const scopeTotalPreview = resolveScopeTotal(scopeType, scopeValue);
 
   return (
     <div className="space-y-6">
@@ -145,10 +217,8 @@ export default function CampaignsPage() {
         <DataTable columns={columns} data={campaigns} pageSize={10} />
       </div>
 
-      {/* Campaign Wizard */}
       <Modal open={showWizard} onClose={() => { setShowWizard(false); setWizardStep(1); }} title="New Read Campaign" subtitle={`Step ${wizardStep} of 4`} size="lg">
         <div className="space-y-5">
-          {/* Step indicator */}
           <div className="flex items-center gap-2">
             {[1, 2, 3, 4].map(s => (
               <div key={s} className="flex items-center gap-2">
@@ -231,7 +301,7 @@ export default function CampaignsPage() {
               <h3 className="text-sm font-semibold text-white">Step 4: Review & Launch</h3>
               <div className="bg-slate-800 rounded-lg border border-slate-700/50 divide-y divide-slate-700/30">
                 {[
-                  { label: 'Scope', value: scopeType === 'National' ? 'National (all 98,687 meters)' : `${scopeType}: ${scopeValue || 'All'}` },
+                  { label: 'Scope', value: scopeType === 'National' ? `National (${NATIONAL_KPIS.totalMeters} meters)` : `${scopeType}: ${scopeValue || 'All'} (${scopeTotalPreview} meters)` },
                   { label: 'Read Type', value: readType },
                   { label: 'Execution Mode', value: execMode },
                   { label: 'Requested By', value: 'Ministry.Operator' },
@@ -244,7 +314,7 @@ export default function CampaignsPage() {
                 ))}
               </div>
               <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-xs text-amber-300">
-                This campaign will be logged in the audit trail. All actions are recorded under Ministry.Operator.
+                Campaign will execute via Sunrise HES (DLMS/COSEM). Results appear when reads complete.
               </div>
             </div>
           )}
@@ -262,6 +332,64 @@ export default function CampaignsPage() {
             )}
           </div>
         </div>
+      </Modal>
+
+      {/* Campaign execution & results */}
+      <Modal
+        open={!!execModal}
+        onClose={() => setExecModal(null)}
+        title={execModal?.done ? 'Campaign Completed' : 'Executing Read Campaign'}
+        subtitle={execModal?.campaign.campaignNo}
+        size="md"
+      >
+        {execModal && (
+          <div className="space-y-4">
+            {!execModal.done ? (
+              <div className="space-y-3">
+                <div className="text-xs text-slate-400 font-medium">Reading meters via Sunrise HES…</div>
+                {EXEC_STEPS.map((step, i) => (
+                  <div key={step} className="flex items-center gap-3">
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${i < execModal.step ? 'bg-emerald-500 border-emerald-500' : i === execModal.step ? 'border-blue-400 animate-pulse' : 'border-slate-600'}`}>
+                      {i < execModal.step && <span className="text-white text-xs">✓</span>}
+                      {i === execModal.step && <div className="w-2 h-2 rounded-full bg-blue-400" />}
+                    </div>
+                    <span className={`text-sm ${i < execModal.step ? 'text-emerald-400' : i === execModal.step ? 'text-blue-300 font-medium' : 'text-slate-600'}`}>{step}</span>
+                  </div>
+                ))}
+                <div className="bg-slate-800 rounded-lg p-3 text-xs text-slate-400">
+                  Scope: <span className="text-white">{execModal.campaign.scope}</span> · {execModal.campaign.total} meters · {execModal.campaign.readType}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <CheckCircle size={18} />
+                  <span className="text-sm font-semibold">Read campaign finished successfully</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="bg-slate-800 rounded-lg p-3 text-center border border-emerald-500/20">
+                    <div className="text-lg font-bold text-emerald-400">{execModal.successCount}</div>
+                    <div className="text-[10px] text-slate-500">Successful Reads</div>
+                  </div>
+                  <div className="bg-slate-800 rounded-lg p-3 text-center border border-red-500/20">
+                    <div className="text-lg font-bold text-red-400">{execModal.failedCount}</div>
+                    <div className="text-[10px] text-slate-500">Failed</div>
+                  </div>
+                  <div className="bg-slate-800 rounded-lg p-3 text-center">
+                    <div className="text-lg font-bold text-blue-400">{execModal.campaign.total > 0 ? ((execModal.successCount / execModal.campaign.total) * 100).toFixed(1) : 0}%</div>
+                    <div className="text-[10px] text-slate-500">Success Rate</div>
+                  </div>
+                </div>
+                <div className="bg-slate-800 rounded-lg border border-slate-700/50 divide-y divide-slate-700/30 text-xs">
+                  <div className="flex justify-between px-3 py-2"><span className="text-slate-400">Campaign</span><span className="text-white font-mono">{execModal.campaign.campaignNo}</span></div>
+                  <div className="flex justify-between px-3 py-2"><span className="text-slate-400">Completed At</span><span className="text-white">{formatDateTime(new Date().toISOString())}</span></div>
+                  <div className="flex justify-between px-3 py-2"><span className="text-slate-400">Status</span><Badge variant="status">Completed</Badge></div>
+                </div>
+                <Button variant="primary" className="w-full" onClick={() => setExecModal(null)}>Close</Button>
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
     </div>
   );

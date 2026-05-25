@@ -10,6 +10,7 @@ import { Select, Input } from '@/components/ui/select';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { SERVICE_ORDERS } from '@/data';
+import { METER_POOL } from '@/data/meters';
 import { formatDateTime, relativeTime, generateOrderNo, randomIraqiName, seededRandom } from '@/lib/utils';
 import type { ServiceOrder } from '@/types';
 
@@ -46,7 +47,7 @@ export default function OrdersPage() {
           id: `SO-${Date.now()}`,
           orderNo: generateOrderNo('SO', orders.length + 1),
           type: orderType,
-          meterNo: meterNo || `IQ-MTR-2026-${String(Math.floor(Math.random() * 90000) + 10000).padStart(6, '0')}`,
+          meterNo: meterNo || METER_POOL[orders.length % METER_POOL.length].meterNo,
           customerAccountNo: accountNo || `IQ-AC-${String(Math.floor(Math.random() * 90000) + 10000).padStart(8, '0')}`,
           customerName: randomIraqiName(Date.now() % 1000),
           reason,
@@ -130,7 +131,7 @@ export default function OrdersPage() {
           <div className="space-y-4">
             <Select label="Service Type" options={ORDER_TYPES.map(t => ({ value: t, label: t }))} value={orderType} onChange={e => setOrderType(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Meter No." placeholder="IQ-MTR-2026-XXXXXX" value={meterNo} onChange={e => setMeterNo(e.target.value)} />
+              <Input label="Meter No." placeholder="202655483637" value={meterNo} onChange={e => setMeterNo(e.target.value)} />
               <Input label="Customer Account No." placeholder="IQ-AC-XXXXXXXX" value={accountNo} onChange={e => setAccountNo(e.target.value)} />
             </div>
             <Select label="Reason" options={REASONS.map(r => ({ value: r, label: r }))} value={reason} onChange={e => setReason(e.target.value)} />

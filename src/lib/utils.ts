@@ -24,10 +24,12 @@ export function formatPercent(n: number, decimals = 1): string {
   return `${n.toFixed(decimals)}%`;
 }
 
-export function relativeTime(dateStr: string): string {
-  const now = new Date();
+import { dataAnchorNow } from '@/data/anchor';
+
+export function relativeTime(dateStr: string, now: Date = dataAnchorNow()): string {
   const date = new Date(dateStr);
   const diff = Math.floor((now.getTime() - date.getTime()) / 1000);
+  if (Number.isNaN(diff)) return '—';
   if (diff < 60) return `${diff}s ago`;
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
@@ -45,7 +47,7 @@ export function seededRandom(seed: number): number {
 }
 
 export function generateMeterNo(index: number): string {
-  return `IQ-MTR-2026-${String(index).padStart(6, '0')}`;
+  return `2026${String(55483637 + (index - 1) * 17391).padStart(8, '0')}`;
 }
 
 export function generateAccountNo(index: number): string {
@@ -57,21 +59,21 @@ export function generateOrderNo(prefix: string, index: number): string {
 }
 
 export function generateCampaignNo(): string {
-  const now = new Date();
+  const now = dataAnchorNow();
   const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
   const seq = String(Math.floor(Math.random() * 9000) + 1000);
   return `RC-${date}-${seq}`;
 }
 
 export function hoursAgo(h: number): string {
-  const d = new Date();
-  d.setHours(d.getHours() - h);
+  const d = dataAnchorNow();
+  d.setTime(d.getTime() - h * 3600000);
   return d.toISOString();
 }
 
 export function daysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
+  const d = dataAnchorNow();
+  d.setUTCDate(d.getUTCDate() - days);
   return d.toISOString();
 }
 
@@ -81,17 +83,26 @@ export function addMinutes(dateStr: string, mins: number): string {
   return d.toISOString();
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** UTC formatting — same output on server and client (avoids hydration mismatch) */
 export function formatDateTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleString('en-GB', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '—';
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = MONTHS_SHORT[d.getUTCMonth()];
+  const year = d.getUTCFullYear();
+  const hour = String(d.getUTCHours()).padStart(2, '0');
+  const minute = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${day} ${month} ${year}, ${hour}:${minute}`;
 }
 
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-GB', {
-    day: '2-digit', month: 'short', year: 'numeric'
-  });
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '—';
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = MONTHS_SHORT[d.getUTCMonth()];
+  return `${day} ${month} ${d.getUTCFullYear()}`;
 }
 
 export function severityColor(s: string): string {

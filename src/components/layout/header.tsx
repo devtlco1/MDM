@@ -1,35 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Bell, Search, ChevronDown, Sun, Moon, LogOut, User, Settings } from 'lucide-react';
+import { Bell, Search, ChevronDown, Sun, Moon, LogOut, User, Settings, Menu } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from '@/components/ui/theme-provider';
+import { METER_POOL } from '@/data/meters';
 
-function MdmsBrandMark() {
-  const hex = (r: number) => {
-    const s = (r * 0.866).toFixed(2);
-    const h = (r * 0.5).toFixed(2);
-    return `0,${-r} ${s},${-h} ${s},${h} 0,${r} ${-s},${h} ${-s},${-h}`;
-  };
-  return (
-    <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-label="Iraq National MDMS">
-      <rect width="30" height="30" rx="7" fill="#1e3a6e" />
-      <g transform="translate(15,15)">
-        {[11, 8.5, 6, 3.5, 1.5].map((r, i) => (
-          <polygon
-            key={r}
-            points={hex(r)}
-            stroke="white"
-            strokeWidth="1.1"
-            fill="none"
-            opacity={parseFloat((0.95 - i * 0.12).toFixed(2))}
-          />
-        ))}
-      </g>
-    </svg>
-  );
-}
+import { MdmsBrandMark } from '@/components/ui/mdms-brand-mark';
 
-export function Header() {
+export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
   const [time, setTime] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -56,7 +34,17 @@ export function Header() {
 
       {/* Brand */}
       <div className="flex items-center gap-3 shrink-0">
-        <MdmsBrandMark />
+        {onMenuToggle && (
+          <button
+            type="button"
+            onClick={onMenuToggle}
+            className="lg:hidden p-2 rounded-lg mdms-header-btn"
+            aria-label="Open navigation menu"
+          >
+            <Menu size={18} />
+          </button>
+        )}
+            <MdmsBrandMark size={30} />
         <div className="hidden sm:block leading-none">
           <div className="text-sm font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>
             Iraq National MDMS
@@ -117,9 +105,9 @@ export function Header() {
                   <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>7 unread</span>
                 </div>
                 {[
-                  { text: 'Critical tamper event: IQ-MTR-2026-004827', time: '2m ago',  dot: '#EF4444' },
+                  { text: `Tamper alert: ${METER_POOL[0]?.meterNo ?? '202655483637'}`, time: '2m ago',  dot: '#EF4444' },
                   { text: 'Campaign RC-20260518-0040 at 74% completion', time: '8m ago', dot: '#3B82F6' },
-                  { text: 'Fluentgrid UHES degraded — latency 892ms',   time: '15m ago',dot: '#FACC15' },
+                  { text: 'Sunrise HES sync — 57 meters',               time: '15m ago',dot: '#00D4A6' },
                   { text: 'VEE queue: 312 exceptions pending review',    time: '1h ago', dot: '#FACC15' },
                   { text: 'Billing export for Najaf completed',          time: '2h ago', dot: '#00D4A6' },
                 ].map((n, i) => (

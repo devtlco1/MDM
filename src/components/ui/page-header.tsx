@@ -14,8 +14,8 @@ export function PageHeader({ title, description, icon: Icon, iconColor = 'text-b
   const iconBg = iconColor.replace('text-', 'bg-').replace(/(-\d+)$/, '$1/10');
 
   return (
-    <div className={cn('flex items-start justify-between pb-5 mb-5 border-b border-slate-700/40', className)}>
-      <div className="flex items-center gap-3">
+    <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between pb-5 mb-5 border-b border-slate-700/40', className)}>
+      <div className="flex items-center gap-3 min-w-0">
         {Icon && (
           <div className={cn('p-2 rounded-lg border border-slate-700/50', iconBg)}>
             <Icon size={17} className={iconColor} />
@@ -27,7 +27,7 @@ export function PageHeader({ title, description, icon: Icon, iconColor = 'text-b
         </div>
       </div>
       {children && (
-        <div className="flex items-center gap-2 shrink-0 ml-4">{children}</div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">{children}</div>
       )}
     </div>
   );

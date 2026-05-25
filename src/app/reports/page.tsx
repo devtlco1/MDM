@@ -9,7 +9,11 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { DISTRIBUTION_COMPANIES } from '@/data/companies';
 import { formatDateTime } from '@/lib/utils';
-import { REPORT_REGISTRY, downloadHtmlReport, getReportFilename, type ReportMeta } from '@/lib/report-generator';
+import { REPORT_REGISTRY, type ReportMeta } from '@/lib/report-generator';
+import { exportReportHtml } from '@/lib/export';
+import { MdmsBrandMark } from '@/components/ui/mdms-brand-mark';
+import { BRAND } from '@/lib/brand';
+import { getReportDateRange, randomInHistoryWindow } from '@/data/timeline';
 
 const CATEGORIES = ['All', 'Operations', 'Billing', 'Revenue', 'Executive', 'Technical'];
 
@@ -28,15 +32,16 @@ export default function ReportsPage() {
   const { success, info } = useToast();
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [previewReport, setPreviewReport] = useState<ReportMeta | null>(null);
-  const [dateFrom, setDateFrom] = useState('2026-05-01');
-  const [dateTo, setDateTo] = useState('2026-05-18');
+  const defaultRange = getReportDateRange();
+  const [dateFrom, setDateFrom] = useState(defaultRange.from);
+  const [dateTo, setDateTo] = useState(defaultRange.to);
   const [companyFilter, setCompanyFilter] = useState('');
   const [generating, setGenerating] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [reportStates, setReportStates] = useState<ReportStates>(
-    Object.fromEntries(REPORT_REGISTRY.map(r => [r.id, {
-      lastGenerated: new Date(Date.now() - Math.random() * 86400000 * 7).toISOString(),
-      available: Math.random() > 0.3,
+    Object.fromEntries(REPORT_REGISTRY.map((r, idx) => [r.id, {
+      lastGenerated: randomInHistoryWindow(idx + 800),
+      available: idx % 3 !== 0,
     }]))
   );
 
@@ -72,10 +77,8 @@ export default function ReportsPage() {
   }
 
   function exportHtml(report: ReportMeta) {
-    const html = report.generator(getFilters());
-    const filename = getReportFilename(report);
-    downloadHtmlReport(html, filename);
-    success('HTML Report Downloaded', `${filename} saved to your Downloads folder.`);
+    exportReportHtml(report, getFilters());
+    success('HTML Report Downloaded', 'Official MDMS report saved to Downloads.');
   }
 
   function openPreview(report: ReportMeta) {
@@ -89,16 +92,16 @@ export default function ReportsPage() {
       </PageHeader>
 
       {/* Filters */}
-      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-3 flex flex-wrap items-center gap-3">
-        <span className="text-xs text-slate-400 font-medium">Report Filters:</span>
-        <Input type="date" label="" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-36 py-1.5" placeholder="From" />
-        <Input type="date" label="" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-36 py-1.5" placeholder="To" />
+      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+        <span className="text-xs text-slate-400 font-medium shrink-0">Report Filters:</span>
+        <Input type="date" label="" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-full sm:w-36 py-1.5" placeholder="From" />
+        <Input type="date" label="" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-full sm:w-36 py-1.5" placeholder="To" />
         <Select
           options={DISTRIBUTION_COMPANIES.map(c => ({ value: c.id, label: c.shortName }))}
           placeholder="All Companies"
           value={companyFilter}
           onChange={e => setCompanyFilter(e.target.value)}
-          className="w-48"
+          className="w-full sm:w-48"
         />
       </div>
 
@@ -159,13 +162,13 @@ export default function ReportsPage() {
                 </div>
               )}
 
-              <div className="flex gap-1.5">
+              <div className="flex flex-col sm:flex-row gap-1.5">
                 <Button
                   variant={isGenerating ? 'ghost' : 'primary'}
                   size="sm"
                   icon={RefreshCw}
                   loading={isGenerating}
-                  className="flex-1"
+                  className="flex-1 min-w-0"
                   onClick={() => startGenerate(report)}
                 >
                   {isGenerating ? 'Generating...' : 'Generate'}
@@ -177,6 +180,7 @@ export default function ReportsPage() {
                   disabled={!state?.available || isGenerating}
                   onClick={() => openPreview(report)}
                   title="Preview report"
+                  className="flex-1 sm:flex-none"
                 >
                   Preview
                 </Button>
@@ -187,6 +191,7 @@ export default function ReportsPage() {
                   disabled={!state?.available || isGenerating}
                   onClick={() => exportHtml(report)}
                   title="Download HTML report"
+                  className="flex-1 sm:flex-none"
                 >
                   HTML
                 </Button>
@@ -208,17 +213,19 @@ export default function ReportsPage() {
           <div className="space-y-5">
             {/* Report header */}
             <div className="bg-gradient-to-r from-blue-900/30 to-slate-800/30 border border-blue-700/30 rounded-lg p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="w-6 h-6 bg-blue-600 rounded flex items-center justify-center text-xs text-white font-bold">⚡</div>
-                    <span className="text-xs font-medium text-blue-400">Iraq National MDMS</span>
-                    <Badge>Environment: UAT</Badge>
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5 mb-1">
+                    <MdmsBrandMark size={32} className="shrink-0" />
+                    <div>
+                      <span className="text-xs font-semibold text-blue-300 block">{BRAND.name}</span>
+                      <span className="text-[10px] text-slate-500">{BRAND.subtitle}</span>
+                    </div>
                   </div>
                   <h2 className="text-base font-bold text-white">{previewReport.name}</h2>
                   <p className="text-xs text-slate-400 mt-0.5">{previewReport.summary}</p>
                 </div>
-                <div className="text-right text-xs text-slate-500 flex-shrink-0">
+                <div className="text-left sm:text-right text-xs text-slate-500 shrink-0">
                   <div>Generated by: Ministry Operator</div>
                   <div>{new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
                   <div>Version: v2.4.1</div>
@@ -257,9 +264,9 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="border-t border-slate-700/50 pt-4 flex gap-2 justify-between">
-              <Button variant="ghost" onClick={() => setPreviewReport(null)}>Close Preview</Button>
-              <div className="flex gap-2">
+            <div className="border-t border-slate-700/50 pt-4 flex flex-col-reverse sm:flex-row gap-2 sm:justify-between">
+              <Button variant="ghost" onClick={() => setPreviewReport(null)} className="w-full sm:w-auto">Close Preview</Button>
+              <div className="flex flex-col sm:flex-row gap-2">
                 <Button
                   variant="primary"
                   icon={FileDown}

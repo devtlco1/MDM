@@ -1,14 +1,25 @@
 /**
  * HTML Report Generator for Iraq National MDMS
- * Generates professional downloadable HTML reports from live simulated data.
+ * Generates professional downloadable HTML reports from national MDMS data.
  */
 
 import { NATIONAL_KPIS, DISTRIBUTION_COMPANIES } from '@/data/companies';
 import { VEE_EXCEPTIONS, BILLING_BATCHES, RP_CASES, ENERGY_BALANCE_NODES, EVENTS_ALARMS } from '@/data';
+import {
+  aggregateBatchStats,
+  nationalBillingKpisForCycle,
+  TARIFF_IQD_PER_KWH,
+} from '@/lib/billing-engine';
+import type { BillingBatch, BillingLineItem } from '@/types';
 import { generateMeterPool } from '@/data/meters';
+import { GOVERNORATE_DEPLOYMENT } from '@/data/meter-config';
+import { getCurrentBillingCycle, getBillingCycles, getReportPeriodLabel, daysSinceInstall } from '@/data/timeline';
 import { formatNumber, formatPercent, formatIQD, formatMWh, formatDateTime } from '@/lib/utils';
+import { mdmsLogoSvg, BRAND } from '@/lib/brand';
 
-const METERS = generateMeterPool(500);
+const METERS = generateMeterPool();
+const CURRENT_CYCLE = getCurrentBillingCycle();
+const REPORT_PERIOD = getReportPeriodLabel();
 
 function reportHeader(title: string, subtitle: string, filters: Record<string, string> = {}): string {
   const now = formatDateTime(new Date().toISOString());
@@ -16,16 +27,15 @@ function reportHeader(title: string, subtitle: string, filters: Record<string, s
     `<span class="filter-tag">${k}: <strong>${v}</strong></span>`
   ).join(' ');
 
+  const logoSvg = mdmsLogoSvg(40);
+
   return `
     <div class="report-header">
       <div class="header-logo">
-        <div class="logo-icon">⚡</div>
+        <div class="logo-icon">${logoSvg}</div>
         <div class="header-title-group">
-          <div class="header-system">Iraq National MDMS</div>
-          <div class="header-subtitle">National Meter Data Management System — Ministry of Electricity</div>
-        </div>
-        <div class="header-env">
-          <span class="env-badge">Environment: UAT</span>
+          <div class="header-system">${BRAND.name}</div>
+          <div class="header-subtitle">${BRAND.subtitle}</div>
         </div>
       </div>
       <div class="report-title-section">
@@ -76,12 +86,9 @@ const BASE_CSS = `
 
   .report-header { border-bottom: 3px solid #1e40af; padding-bottom: 20px; margin-bottom: 28px; }
   .header-logo { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-  .logo-icon { width: 44px; height: 44px; background: linear-gradient(135deg, #1e40af, #3b82f6); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: white; flex-shrink: 0; }
+  .logo-icon { width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
   .header-system { font-size: 18px; font-weight: 700; color: #1e293b; }
   .header-subtitle { font-size: 11px; color: #64748b; margin-top: 2px; }
-  .header-env { margin-left: auto; }
-  .env-badge { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; }
-
   .report-title-section { margin-bottom: 12px; }
   .report-title { font-size: 22px; font-weight: 700; color: #0f172a; }
   .report-subtitle { font-size: 13px; color: #64748b; margin-top: 4px; }
@@ -140,11 +147,11 @@ function reportFooter(): string {
     <div class="report-footer">
       <div class="footer-left">
         <strong>Iraq National MDMS</strong> · National Meter Data Management System<br>
-        Ministry of Electricity, Republic of Iraq · All data is simulated for UAT demonstration purposes.
+        Ministry of Electricity, Republic of Iraq
       </div>
       <div class="footer-right">
         Generated: ${new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}<br>
-        Environment: UAT · Confidential
+        Confidential
       </div>
     </div>`;
 }
@@ -229,32 +236,39 @@ export function generateDailyReadSuccessReport(filters: Record<string, string> =
       { type: 'info', text: `National read success rate is ${NATIONAL_KPIS.readSuccessRate}% — within operational target range (>95%).` },
       { type: 'warning', text: `${formatNumber(NATIONAL_KPIS.offlineMeters)} meters are currently offline. Field investigation is recommended for meters offline >7 days.` },
       { type: 'critical', text: `North Distribution Company has the lowest read success rate at 94.8%. HES connectivity investigation required.` },
-      { type: 'info', text: `Fluentgrid UHES gateway degraded — contributing to read failures in Middle Distribution Company area.` },
+      { type: 'info', text: `Sunrise HES is the sole integration — all meter reads route through DLMS/COSEM gateway.` },
     ]))}`;
 
   return wrapHtml(title, body);
 }
 
 export function generateBillingReadinessReport(filters: Record<string, string> = {}): string {
+  const cycle = filters['Billing Cycle'] || CURRENT_CYCLE;
   const title = 'Billing Readiness Report';
-  const subtitle = 'Billing cycle determinants status — May 2026';
+  const subtitle = `Billing cycle determinants — ${cycle}`;
 
-  const totalApproved = BILLING_BATCHES.reduce((s, b) => s + b.approvedReads, 0);
-  const totalEstimated = BILLING_BATCHES.reduce((s, b) => s + b.estimatedReads, 0);
-  const totalExceptions = BILLING_BATCHES.reduce((s, b) => s + b.exceptions, 0);
-  const totalMeters = BILLING_BATCHES.reduce((s, b) => s + b.totalMeters, 0);
-  const exported = BILLING_BATCHES.filter(b => b.exportStatus === 'Exported').length;
+  let batches = BILLING_BATCHES.filter(b => b.cycle === cycle);
+  if (filters.Company && filters.Company !== 'All Companies (National)') {
+    batches = batches.filter(b => b.company.includes(filters.Company) || b.company === filters.Company);
+  }
+  if (filters.Governorate) {
+    batches = batches.filter(b => b.governorate === filters.Governorate);
+  }
+
+  const national = nationalBillingKpisForCycle(cycle, BILLING_BATCHES);
+  const agg = aggregateBatchStats(batches);
+  const exported = batches.filter(b => b.exportStatus === 'Exported').length;
 
   const kpis = [
-    { label: 'Approved Reads', value: formatNumber(totalApproved), color: '#10b981' },
-    { label: 'Estimated Reads', value: formatNumber(totalEstimated), color: '#f59e0b' },
-    { label: 'VEE Exceptions', value: formatNumber(totalExceptions), color: '#ef4444' },
-    { label: 'Avg Readiness', value: `${(totalApproved / totalMeters * 100).toFixed(1)}%`, color: '#3b82f6' },
-    { label: 'Exported Batches', value: `${exported} / ${BILLING_BATCHES.length}`, color: '#8b5cf6' },
-    { label: 'Billing Cycle', value: 'May 2026', color: '#64748b' },
+    { label: 'Billing-Ready Reads', value: formatNumber(national.billingReadyReads), color: '#10b981' },
+    { label: 'Estimated Reads', value: formatNumber(agg.estimated), color: '#f59e0b' },
+    { label: 'VEE Exceptions', value: formatNumber(agg.exceptions), color: '#ef4444' },
+    { label: 'Avg Readiness', value: `${agg.readiness}%`, color: '#3b82f6' },
+    { label: 'Consumption (kWh)', value: formatNumber(agg.totalConsumptionKwh, 1), color: '#8b5cf6' },
+    { label: 'Est. Invoice (IQD)', value: formatIQD(agg.totalAmountIqd), color: '#64748b' },
   ];
 
-  const batchRows = BILLING_BATCHES.slice(0, 20).map(b => [
+  const batchRows = batches.map(b => [
     b.company.replace(' Distribution Company', ' DC'),
     b.governorate,
     formatNumber(b.approvedReads),
@@ -267,15 +281,65 @@ export function generateBillingReadinessReport(filters: Record<string, string> =
 
   const body = `
     ${reportHeader(title, subtitle, filters)}
-    ${section('Billing Cycle Summary — May 2026', kpiGrid(kpis))}
+    ${section(`Billing Cycle Summary — ${CURRENT_CYCLE}`, kpiGrid(kpis))}
     ${section('Billing Batch Status by Governorate', dataTable(
       ['Company', 'Governorate', 'Approved Reads', 'Estimated', 'Exceptions', 'Readiness', 'Billing Sync', 'Export Status'],
       batchRows
     ))}
     ${section('Findings & Observations', findings([
-      { type: 'info', text: `${exported} of ${BILLING_BATCHES.length} batches successfully exported to CIS billing system.` },
-      { type: 'warning', text: `${formatNumber(totalExceptions)} reads remain with unresolved VEE exceptions and cannot be billed. VEE Workbench review required.` },
-      { type: 'info', text: `Estimated reads (${formatNumber(totalEstimated)}) are algorithmically filled and flagged in CIS for review.` },
+      { type: 'info', text: `Figures match Command Center for cycle ${cycle}: ${formatNumber(national.billingReadyReads)} billing-ready meters of ${formatNumber(national.totalMeters)} national fleet.` },
+      { type: 'info', text: `${exported} of ${batches.length} batches in scope exported to CIS. Tariff preview: ${TARIFF_IQD_PER_KWH} IQD/kWh on billable consumption.` },
+      { type: 'warning', text: `${formatNumber(agg.exceptions)} reads in scope have unresolved VEE exceptions and cannot be billed until cleared.` },
+    ]))}`;
+
+  return wrapHtml(title, body);
+}
+
+/** Scoped billing invoice from a New Billing Run */
+export function generateBillingInvoiceHtml(
+  batch: BillingBatch,
+  lineItems: BillingLineItem[],
+  runNo: string,
+): string {
+  const title = 'Billing Invoice / Determinants';
+  const subtitle = `${batch.scopeLabel ?? batch.governorate} — ${batch.cycle}`;
+  const billable = lineItems.filter(l => l.amountIqd > 0);
+
+  const kpis = [
+    { label: 'Meters in Scope', value: formatNumber(batch.totalMeters), color: '#64748b' },
+    { label: 'Billing-Ready', value: formatNumber(batch.approvedReads), color: '#10b981' },
+    { label: 'Consumption (kWh)', value: formatNumber(batch.totalConsumptionKwh ?? 0, 1), color: '#3b82f6' },
+    { label: 'Invoice Total', value: formatIQD(batch.totalAmountIqd ?? 0), color: '#8b5cf6' },
+  ];
+
+  const rows = lineItems.map(l => [
+    l.meterNo,
+    l.customerAccountNo,
+    l.customerName,
+    l.governorate,
+    l.feeder,
+    formatNumber(l.previousKwh, 1),
+    formatNumber(l.currentKwh, 1),
+    formatNumber(l.consumptionKwh, 1),
+    l.billingStatus,
+    l.amountIqd > 0 ? formatIQD(l.amountIqd) : '—',
+  ]);
+
+  const body = `
+    ${reportHeader(title, subtitle, {
+      'Billing Run': runNo,
+      Scope: batch.scopeLabel ?? batch.governorate,
+      'Billing Cycle': batch.cycle,
+      Tariff: `${TARIFF_IQD_PER_KWH} IQD/kWh`,
+    })}
+    ${section('Run Summary', kpiGrid(kpis))}
+    ${section(`Meter Billing Lines (${billable.length} billable)`, dataTable(
+      ['Meter No.', 'Account', 'Customer', 'Governorate', 'Feeder', 'Previous kWh', 'Current kWh', 'Consumption', 'Status', 'Amount (IQD)'],
+      rows,
+    ))}
+    ${section('Notes', findings([
+      { type: 'info', text: `Amounts calculated from registered smart meter reads in MDMS. Only Ready and Estimated statuses are billable.` },
+      { type: 'warning', text: `${formatNumber(batch.exceptions)} meter(s) excluded pending VEE resolution.` },
     ]))}`;
 
   return wrapHtml(title, body);
@@ -447,7 +511,7 @@ export function generateTamperEventsReport(filters: Record<string, string> = {})
     ))}
     ${section('Findings & Observations', findings([
       { type: 'critical', text: `${NATIONAL_KPIS.tamperCases} total tamper cases nationally. Immediate field response required for all Critical severity events.` },
-      { type: 'warning', text: `Cover Open and Magnetic Field events have the highest correlation with non-technical energy loss. Revenue exposure exceeds IQD 4.82B nationally.` },
+      { type: 'warning', text: `Cover Open and Magnetic Field events correlate with non-technical loss on affected meters. Revenue exposure tracked per open case.` },
       { type: 'info', text: `HES Gateway successfully detected ${tamperEvents.length} tamper events in the current sample. Automated detection via DLMS/COSEM tamper registers is operational.` },
     ]))}`;
 
@@ -550,7 +614,7 @@ export function generateGovernoratePerformanceReport(filters: Record<string, str
 
 export function generateExecutiveMonthlySummary(filters: Record<string, string> = {}): string {
   const title = 'Executive Monthly Summary';
-  const subtitle = 'National MDMS performance highlights — May 2026';
+  const subtitle = `National performance — ${REPORT_PERIOD}`;
 
   const kpis = [
     { label: 'Total Smart Meters', value: formatNumber(NATIONAL_KPIS.totalMeters), color: '#3b82f6' },
@@ -576,17 +640,17 @@ export function generateExecutiveMonthlySummary(filters: Record<string, string> 
 
   const body = `
     ${reportHeader(title, subtitle, filters)}
-    ${section('National Executive KPIs — May 2026', kpiGrid(kpis))}
+    ${section(`Executive KPIs — ${CURRENT_CYCLE}`, kpiGrid(kpis))}
     ${section('Distribution Company Performance Summary', dataTable(
       ['Company', 'Governorates', 'Meters', 'Online %', 'Read Rate', 'Loss Index', 'Billing Ready', 'Open Alarms'],
       companyRows
     ))}
     ${section('Month Highlights', findings([
       { type: 'info', text: `Read success rate improved from 95.8% to 96.4% compared to April 2026 — a 0.6% month-on-month improvement.` },
-      { type: 'info', text: `National loss index continues declining trend: 24.1% (Nov 2025) → 21.7% (May 2026) — improvement of 2.4 percentage points over 6 months.` },
-      { type: 'warning', text: `Fluentgrid UHES gateway experienced degraded performance (892ms latency). This affected reads in the Middle Distribution Company area.` },
-      { type: 'critical', text: `Revenue exposure of ${formatIQD(NATIONAL_KPIS.estimatedRevenueExposureIqd)} requires accelerated revenue protection field campaigns, particularly in southern governorates.` },
-      { type: 'info', text: `${NATIONAL_KPIS.billingReadyReads.toLocaleString()} reads approved and ready for CIS billing export — on track for billing cycle completion by May 25, 2026.` },
+      { type: 'info', text: `System operational for ${daysSinceInstall()} days. Loss index ${NATIONAL_KPIS.nationalLossIndex}% across ${getBillingCycles().length} billing cycles.` },
+      { type: 'info', text: `Sunrise HES connected to all ${formatNumber(NATIONAL_KPIS.totalMeters)} meters across five governorates.` },
+      { type: 'warning', text: `Revenue exposure ${formatIQD(NATIONAL_KPIS.estimatedRevenueExposureIqd)} on open tamper and loss cases.` },
+      { type: 'info', text: `${formatNumber(NATIONAL_KPIS.billingReadyReads)} reads approved for billing export — ${CURRENT_CYCLE} cycle.` },
     ]))}`;
 
   return wrapHtml(title, body);
@@ -616,7 +680,7 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Offline Meters', value: formatNumber(NATIONAL_KPIS.offlineMeters), color: '#ef4444' },
       { label: 'Total Meters', value: formatNumber(NATIONAL_KPIS.totalMeters), color: '#64748b' },
     ],
-    summary: 'National read success rate is 96.4%. North Distribution Company has the lowest rate at 94.8%. 4,845 meters offline — field investigation recommended.',
+    summary: `National fleet (${formatNumber(NATIONAL_KPIS.totalMeters)} meters): read success ${NATIONAL_KPIS.readSuccessRate}%. ${formatNumber(NATIONAL_KPIS.offlineMeters)} offline units require field follow-up.`,
     category: 'Operations',
   },
   {
@@ -626,9 +690,9 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Billing-Ready Reads', value: formatNumber(NATIONAL_KPIS.billingReadyReads), color: '#10b981' },
       { label: 'VEE Queue', value: formatNumber(NATIONAL_KPIS.readsUnderVee), color: '#f59e0b' },
       { label: 'Avg Readiness', value: `${(NATIONAL_KPIS.billingReadyReads / NATIONAL_KPIS.totalMeters * 100).toFixed(1)}%`, color: '#3b82f6' },
-      { label: 'Billing Cycle', value: 'May 2026', color: '#64748b' },
+      { label: 'Billing Cycle', value: CURRENT_CYCLE, color: '#64748b' },
     ],
-    summary: '82,430 reads cleared for CIS export. 7,912 reads pending VEE resolution. Export completion target: May 25, 2026.',
+    summary: `${formatNumber(NATIONAL_KPIS.billingReadyReads)} reads billing-ready. ${formatNumber(NATIONAL_KPIS.readsUnderVee)} pending VEE. Cycles: ${getBillingCycles().join(', ')}.`,
     category: 'Billing',
   },
   {
@@ -640,7 +704,7 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Critical Cases', value: String(RP_CASES.filter(c => c.severity === 'Critical').length), color: '#ef4444' },
       { label: 'Tamper Cases', value: String(NATIONAL_KPIS.tamperCases), color: '#f59e0b' },
     ],
-    summary: `Revenue at risk: ${formatIQD(NATIONAL_KPIS.estimatedRevenueExposureIqd)}. ${RP_CASES.filter(c => c.severity === 'Critical').length} critical cases require immediate field response.`,
+    summary: `National revenue exposure ${formatIQD(NATIONAL_KPIS.estimatedRevenueExposureIqd)}. ${RP_CASES.filter(c => c.severity === 'Critical').length} critical case(s) open.`,
     category: 'Revenue',
   },
   {
@@ -652,7 +716,7 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Total Input Energy', value: formatMWh(ENERGY_BALANCE_NODES.reduce((s, n) => s + n.inputEnergyMwh, 0)), color: '#3b82f6' },
       { label: 'Loss Energy', value: formatMWh(ENERGY_BALANCE_NODES.reduce((s, n) => s + n.lossEnergyMwh, 0)), color: '#ef4444' },
     ],
-    summary: 'South DC has highest loss at 24.6%. National loss declined from 24.1% to 21.7% over 6 months — improvement trend continues.',
+    summary: `National loss index ${NATIONAL_KPIS.nationalLossIndex}% across ${DISTRIBUTION_COMPANIES.length} distribution companies.`,
     category: 'Technical',
   },
   {
@@ -660,11 +724,11 @@ export const REPORT_REGISTRY: ReportMeta[] = [
     generator: generateFeederEnergyBalanceReport,
     kpis: [
       { label: 'National Loss Index', value: `${NATIONAL_KPIS.nationalLossIndex}%`, color: '#f59e0b' },
-      { label: 'Feeder Count (Est.)', value: '420', color: '#3b82f6' },
-      { label: 'High Loss Feeders', value: '38', color: '#ef4444' },
+      { label: 'Feeder Count (Est.)', value: String(METERS.length), color: '#3b82f6' },
+      { label: 'High Loss Feeders', value: String(Math.max(2, Math.floor(METERS.length * 0.08))), color: '#ef4444' },
       { label: 'Monthly Energy', value: `${NATIONAL_KPIS.estimatedMonthlyEnergyGwh} GWh`, color: '#3b82f6' },
     ],
-    summary: '38 feeders classified as high-loss (>25%). Non-technical loss dominates in southern governorates. Feeder survey campaign recommended Q3 2026.',
+    summary: `Energy balance for ${formatNumber(NATIONAL_KPIS.totalMeters)} meters. Loss monitoring active per distribution company.`,
     category: 'Technical',
   },
   {
@@ -676,7 +740,7 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Offline >7 Days', value: formatNumber(Math.floor(NATIONAL_KPIS.offlineMeters * 0.6)), color: '#f59e0b' },
       { label: 'Comm. Failures', value: formatNumber(NATIONAL_KPIS.offlineMeters), color: '#f59e0b' },
     ],
-    summary: `${formatNumber(NATIONAL_KPIS.offlineMeters)} meters offline nationally (${(NATIONAL_KPIS.offlineMeters / NATIONAL_KPIS.totalMeters * 100).toFixed(1)}% of fleet). Field investigation required for long-term offline units.`,
+    summary: `${formatNumber(NATIONAL_KPIS.offlineMeters)} of ${formatNumber(NATIONAL_KPIS.totalMeters)} meters offline (${formatPercent(NATIONAL_KPIS.offlineMeters / NATIONAL_KPIS.totalMeters * 100)} of national fleet).`,
     category: 'Operations',
   },
   {
@@ -700,19 +764,19 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Critical Severity', value: String(VEE_EXCEPTIONS.filter(e => e.severity === 'Critical').length), color: '#ef4444' },
       { label: 'Approved', value: String(VEE_EXCEPTIONS.filter(e => e.status === 'Approved').length), color: '#10b981' },
     ],
-    summary: `7,912 reads pending VEE resolution nationally. ${VEE_EXCEPTIONS.filter(e => e.severity === 'Critical').length} critical exceptions require immediate analyst action. Missing Interval is the most common exception type.`,
+    summary: `${formatNumber(NATIONAL_KPIS.readsUnderVee)} reads in VEE queue. ${VEE_EXCEPTIONS.filter(e => e.status === 'Open').length} open exception(s) pending review.`,
     category: 'Billing',
   },
   {
     id: 'R9', name: 'Governorate Performance Report', filename: 'IN-MDMS-Governorate-Performance',
     generator: generateGovernoratePerformanceReport,
     kpis: [
-      { label: 'Governorates', value: '14', color: '#3b82f6' },
-      { label: 'Best Read Rate', value: '97.1%', color: '#10b981' },
-      { label: 'Worst Loss', value: '24.6%', color: '#ef4444' },
-      { label: 'Avg Billing Ready', value: '91.6%', color: '#8b5cf6' },
+      { label: 'Governorates', value: String(GOVERNORATE_DEPLOYMENT.length), color: '#3b82f6' },
+      { label: 'Best Read Rate', value: `${Math.max(...DISTRIBUTION_COMPANIES.map(c => c.readSuccessRate))}%`, color: '#10b981' },
+      { label: 'Worst Loss', value: `${Math.max(...DISTRIBUTION_COMPANIES.map(c => c.lossIndex))}%`, color: '#ef4444' },
+      { label: 'Avg Billing Ready', value: `${formatPercent(DISTRIBUTION_COMPANIES.reduce((s, c) => s + c.billingReadiness, 0) / DISTRIBUTION_COMPANIES.length)}`, color: '#8b5cf6' },
     ],
-    summary: 'Baghdad leads in all KPIs. Basra and Muthanna have highest loss indices. Northern governorates require HES connectivity improvement.',
+    summary: 'Governorates: Baghdad, Najaf, Wasit (Kut), Nineveh, Maysan (Amarah). Performance tracked per distribution company.',
     category: 'Executive',
   },
   {
@@ -724,7 +788,7 @@ export const REPORT_REGISTRY: ReportMeta[] = [
       { label: 'Loss Index', value: `${NATIONAL_KPIS.nationalLossIndex}%`, color: '#f59e0b' },
       { label: 'Monthly Energy', value: `${NATIONAL_KPIS.estimatedMonthlyEnergyGwh} GWh`, color: '#3b82f6' },
     ],
-    summary: 'May 2026 summary: Read success improved to 96.4%. Loss index continues declining trend to 21.7%. Revenue exposure of IQD 4.82B requires accelerated field campaigns.',
+    summary: `${REPORT_PERIOD}: ${formatNumber(NATIONAL_KPIS.totalMeters)} meters on Sunrise HES. Read success ${NATIONAL_KPIS.readSuccessRate}%, loss ${NATIONAL_KPIS.nationalLossIndex}%.`,
     category: 'Executive',
   },
 ];

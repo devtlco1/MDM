@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Iraq National MDMS">
+  <rect width="32" height="32" rx="7.4" fill="#1e3a6e"/>
+  <g transform="translate(16 16)" fill="none" stroke="#fff" stroke-width="1.1">
+    <polygon points="0,-11.68 10.12,-5.84 10.12,5.84 0,11.68 -10.12,5.84 -10.12,-5.84" opacity="0.95"/>
+    <polygon points="0,-9.28 8.04,-4.64 8.04,4.64 0,9.28 -8.04,4.64 -8.04,-4.64" opacity="0.83"/>
+    <polygon points="0,-6.72 5.81,-3.36 5.81,3.36 0,6.72 -5.81,3.36 -5.81,-3.36" opacity="0.71"/>
+    <polygon points="0,-4.32 3.74,-2.16 3.74,2.16 0,4.32 -3.74,2.16 -3.74,-2.16" opacity="0.59"/>
+    <polygon points="0,-2.16 1.87,-1.08 1.87,1.08 0,2.16 -1.87,1.08 -1.87,-1.08" opacity="0.47"/>
+  </g>
+</svg>

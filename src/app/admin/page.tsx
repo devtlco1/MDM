@@ -9,7 +9,10 @@ import { Select, Input } from '@/components/ui/select';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { DISTRIBUTION_COMPANIES } from '@/data/companies';
-import { formatDateTime, randomIraqiName, seededRandom } from '@/lib/utils';
+import { formatDateTime, hoursAgo, randomIraqiName, seededRandom } from '@/lib/utils';
+
+const CARD = 'bg-slate-800/50 border border-slate-700/50 rounded-lg p-4';
+const INNER_ROW = 'px-3 py-2.5 bg-slate-800/60 rounded-lg border border-slate-700/30';
 
 const TABS = ['Users', 'Roles & Permissions', 'Approval Policies', 'System Parameters', 'Data Retention'] as const;
 type Tab = typeof TABS[number];
@@ -26,7 +29,7 @@ const SIM_USERS = Array.from({ length: 10 }, (_, i) => {
     role: roles[Math.floor(seededRandom(seed + 1) * roles.length)],
     company: company.shortName,
     status: seededRandom(seed + 2) < 0.8 ? 'Active' : 'Inactive',
-    lastLogin: new Date(Date.now() - seededRandom(seed + 3) * 86400000 * 7).toISOString(),
+    lastLogin: hoursAgo(seededRandom(seed + 3) * 168),
   };
 });
 
@@ -277,91 +280,94 @@ export default function AdminPage() {
       </div>
 
       {activeTab === 'Users' && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-sm font-semibold text-white">System Users ({users.length})</h3>
+        <div className={CARD}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+            <div>
+              <h3 className="text-sm font-semibold text-white">System Users</h3>
+              <p className="text-xs text-slate-500 mt-0.5">{users.length} accounts across distribution companies</p>
+            </div>
             <Button variant="primary" size="sm" icon={Plus} onClick={openAddUser}>Add User</Button>
           </div>
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <DataTable columns={userColumns} data={users} pageSize={10} />
-          </div>
+          <DataTable columns={userColumns} data={users} pageSize={10} />
         </div>
       )}
 
       {activeTab === 'Roles & Permissions' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ROLES.map(role => {
-            const RoleIcon = role.icon;
-            return (
-              <div key={role.id} className="bg-slate-800/60 border border-slate-700/50 rounded-xl overflow-hidden">
-                {/* Card header */}
-                <div className="flex items-start gap-3 p-4 border-b border-slate-700/40">
-                  <div className={`p-2.5 rounded-lg border ${levelColor(role.level)} shrink-0`}>
-                    <RoleIcon size={16} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-white">{role.name}</h3>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${levelColor(role.level)}`}>
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500">
+            {ROLES.length} predefined roles · {ROLES.reduce((s, r) => s + r.users, 0)} users assigned nationwide
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {ROLES.map(role => {
+              const RoleIcon = role.icon;
+              return (
+                <div key={role.id} className={CARD}>
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-slate-700/40">
+                    <div className={`p-2 rounded-lg border ${levelColor(role.level)} shrink-0`}>
+                      <RoleIcon size={14} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-white">{role.name}</h3>
+                        <span className="text-xs text-slate-500 shrink-0">{role.users} users</span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{role.description}</p>
+                      <span className={`inline-flex items-center mt-2 px-2 py-0.5 rounded text-[10px] font-semibold border ${levelColor(role.level)}`}>
                         {role.level}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{role.description}</p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-lg font-bold text-white">{role.users}</div>
-                    <div className="text-[10px] text-slate-500">users</div>
-                  </div>
-                </div>
 
-                {/* Permission groups */}
-                <div className="p-4 space-y-3">
-                  {role.groups.map((group, gi) => (
-                    <div key={gi}>
-                      <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">{group.label}</div>
-                      <div className="space-y-1">
-                        {group.perms.map((perm, pi) => (
-                          <div key={pi} className="flex items-center gap-2 text-xs text-slate-300">
-                            <CheckCircle size={10} className="text-emerald-400 shrink-0" />
-                            {perm}
-                          </div>
-                        ))}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {role.groups.map((group, gi) => (
+                      <div key={gi} className={INNER_ROW}>
+                        <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">{group.label}</div>
+                        <div className="space-y-1.5">
+                          {group.perms.map((perm, pi) => (
+                            <div key={pi} className="flex items-center gap-2 text-xs text-slate-300">
+                              <CheckCircle size={10} className="text-emerald-400 shrink-0" />
+                              {perm}
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
 
-                {/* Footer */}
-                <div className="px-4 pb-3 flex justify-end border-t border-slate-700/30 pt-3">
-                  <Button variant="ghost" size="sm" icon={Edit} onClick={() => openEditRole(role)}>
-                    Edit Permissions
-                  </Button>
+                  <div className="mt-4 pt-3 border-t border-slate-700/40 flex justify-end">
+                    <Button variant="ghost" size="sm" icon={Edit} onClick={() => openEditRole(role)}>
+                      Edit Permissions
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
       {activeTab === 'Approval Policies' && (
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-white mb-4">Authorization Rules</h3>
-          <div className="space-y-3">
+        <div className={CARD}>
+          <div className="mb-3">
+            <h3 className="text-sm font-semibold text-white">Authorization Rules</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Approval requirements for critical MDMS operations</p>
+          </div>
+          <div className="space-y-1.5">
             {APPROVAL_POLICIES.map(policy => (
-              <div key={policy.id} className="bg-slate-800 border border-slate-700/40 rounded-lg p-3">
+              <div key={policy.id} className={INNER_ROW}>
                 <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-white">{policy.rule}</div>
-                    <div className="text-xs text-slate-400 mt-0.5">{policy.requirements}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold text-white">{policy.rule}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{policy.requirements}</div>
                   </div>
-                  <div className="flex gap-2 flex-shrink-0">
+                  <div className="flex gap-1.5 flex-shrink-0 flex-wrap justify-end">
                     {policy.autoApprove && <Badge variant="status">Auto-Approve</Badge>}
                     {policy.auditRequired && <Badge>Audit Required</Badge>}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Shield size={10} />
-                  <span>Authorization Level: <span className="text-slate-300 font-medium">{policy.approvalLevel}</span></span>
+                <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                  <Shield size={10} className="shrink-0" />
+                  <span>Authorization: <span className="text-slate-300 font-medium">{policy.approvalLevel}</span></span>
                 </div>
               </div>
             ))}
@@ -370,37 +376,40 @@ export default function AdminPage() {
       )}
 
       {activeTab === 'System Parameters' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-white">Configuration Parameters</h3>
-            <div className="flex items-center gap-2 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-1.5">
+        <div className={CARD}>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Configuration Parameters</h3>
+              <p className="text-xs text-slate-500 mt-0.5">{SYS_PARAMS.length} platform settings by category</p>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-1.5 shrink-0">
               <AlertTriangle size={11} />
               Changes take effect on next system restart
             </div>
           </div>
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg overflow-hidden">
+          <div className="overflow-x-auto -mx-1">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-700/50 bg-slate-800/80">
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Parameter</th>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Category</th>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Value</th>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Actions</th>
+                <tr className="border-b border-slate-700/50">
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Parameter</th>
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Value</th>
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {SYS_PARAMS.map((param, i) => (
-                  <tr key={param.id} className={`border-b border-slate-700/30 ${i % 2 === 0 ? 'bg-slate-800/20' : 'bg-slate-800/40'}`}>
-                    <td className="px-4 py-2.5 text-sm text-white font-medium">{param.parameter}</td>
-                    <td className="px-4 py-2.5"><Badge>{param.category}</Badge></td>
-                    <td className="px-4 py-2.5">
+                  <tr key={param.id} className={`border-b border-slate-700/30 ${i % 2 === 0 ? '' : 'bg-slate-800/30'}`}>
+                    <td className="px-3 py-2.5 text-xs text-white font-medium">{param.parameter}</td>
+                    <td className="px-3 py-2.5"><Badge>{param.category}</Badge></td>
+                    <td className="px-3 py-2.5">
                       {editingParam === param.id ? (
                         <Input value={paramValues[param.id]} onChange={e => setParamValues(prev => ({ ...prev, [param.id]: e.target.value }))} className="w-48" />
                       ) : (
-                        <span className="font-mono text-sm text-slate-200">{paramValues[param.id]}</span>
+                        <span className="font-mono text-xs text-slate-300">{paramValues[param.id]}</span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 py-2.5">
                       {param.editable && (
                         editingParam === param.id ? (
                           <div className="flex gap-1">
@@ -421,27 +430,33 @@ export default function AdminPage() {
       )}
 
       {activeTab === 'Data Retention' && (
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-700/50 bg-slate-800/80">
-                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Data Type</th>
-                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Retention Period</th>
-                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Archive Policy</th>
-                <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase">Regulatory Basis</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DATA_RETENTION.map((dr, i) => (
-                <tr key={dr.id} className={`border-b border-slate-700/30 ${i % 2 === 0 ? 'bg-slate-800/20' : 'bg-slate-800/40'}`}>
-                  <td className="px-4 py-2.5 font-medium text-white">{dr.dataType}</td>
-                  <td className="px-4 py-2.5"><span className="text-emerald-400 font-medium">{dr.retentionPeriod}</span></td>
-                  <td className="px-4 py-2.5 text-slate-300">{dr.archivePolicy}</td>
-                  <td className="px-4 py-2.5 text-slate-400 text-xs">{dr.regulatoryBasis}</td>
+        <div className={CARD}>
+          <div className="mb-4">
+            <h3 className="text-sm font-semibold text-white">Data Retention Policies</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Regulatory retention and archive rules by data category</p>
+          </div>
+          <div className="overflow-x-auto -mx-1">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-700/50">
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Data Type</th>
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Retention Period</th>
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Archive Policy</th>
+                  <th className="text-left px-3 py-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Regulatory Basis</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {DATA_RETENTION.map((dr, i) => (
+                  <tr key={dr.id} className={`border-b border-slate-700/30 ${i % 2 === 0 ? '' : 'bg-slate-800/30'}`}>
+                    <td className="px-3 py-2.5 text-xs font-medium text-white">{dr.dataType}</td>
+                    <td className="px-3 py-2.5"><span className="text-xs text-emerald-400 font-medium">{dr.retentionPeriod}</span></td>
+                    <td className="px-3 py-2.5 text-xs text-slate-300">{dr.archivePolicy}</td>
+                    <td className="px-3 py-2.5 text-[10px] text-slate-500">{dr.regulatoryBasis}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {/* ── Modals ── */}
